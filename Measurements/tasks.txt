@@ -1,2 +1,2 @@
-100 MB | count cities in 43.2672 ms | 12 distinct | 102129 Moscow rows
-100 MB | replace 102129 cells in 54.1179 ms | stable numeric sort in 113.699 ms | verified full result
+100 MB | count cities in 44.7299 ms | 12 distinct | 102129 Moscow rows
+100 MB | replace 102129 cells in 59.9165 ms | stable numeric sort in 116.703 ms | verified full result

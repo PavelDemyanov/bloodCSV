@@ -274,6 +274,14 @@ void values() {
     REQUIRE(names.items[0].first == 1 && names.items[0].count == 2 && names.items[0].text == "Лес");
     REQUIRE(names.items[1].first == 2 && names.items[1].count == 2 && names.items[1].text == "Море");
     REQUIRE(matchingValues(names, "Ор") == std::vector<Id>{1});
+    // A quick filter treats a missing trailing field as empty. A blank choice
+    // must count and select the same rows as the row predicate.
+    ValueFilter blanks{[](View v) { return v.empty(); }};
+    auto blankNames = distribution(t, 1, 1, {}, nullptr, &blanks);
+    REQUIRE(blankNames.total == 2 && blankNames.items.size() == 1 && blankNames.items[0].count == 2);
+    std::vector<Id> within{1, 3, 5, 6};
+    auto sparse = distribution(t, 1, 1, {}, &within, &blanks);
+    REQUIRE(sparse.total == 1 && sparse.items.size() == 1 && sparse.items[0].first == 6);
     auto numbers = distribution(t, 2, 1);
     REQUIRE(numbers.maximum == 100 && numbers.minimum == 1 && numbers.numbers == 5 && numbers.sum == 117);
     t.removeRows(1);
@@ -282,6 +290,9 @@ void values() {
     REQUIRE(changed.items[0].count == 2 && changed.items[0].first == 1);
     t.put(1, 1, string(70000, 'z'));
     REQUIRE(distribution(t, 1, 1).omitted == 1);
+    ValueFilter longText{[](View v) { return v.size() > 65536; }};
+    auto large = distribution(t, 1, 1, {}, nullptr, &longText);
+    REQUIRE(large.total == 1 && large.omitted == 1 && large.items.empty());
 }
 void leadingData() {
     const string sign = "\xef\xbb\xbf";
@@ -326,6 +337,18 @@ void many() {
     REQUIRE(byName.total == 100000 && byName.items.size() == 1 && byName.items[0].count == 100000);
     auto byId = distribution(t, 0, 0);
     REQUIRE(byId.omitted == 1 && byId.items.size() == 100000 && byId.numbers == 100000);
+    std::set<string, std::less<>> selected{"99999"};
+    ValueFilter chosen{{}, &selected};
+    auto nearEnd = distribution(t, 0, 0, {}, nullptr, &chosen);
+    REQUIRE(nearEnd.items.size() == 100000 && nearEnd.items.front().text == "99999");
+    REQUIRE(nearEnd.items.front().count == 1 && nearEnd.items.front().first == 100000);
+    ValueFilter tail{[](View v) { return v == "99999" || v == "99998"; }};
+    auto conditioned = distribution(t, 0, 0, {}, nullptr, &tail);
+    REQUIRE(conditioned.total == 2 && conditioned.items.size() == 2 && !conditioned.omitted);
+    REQUIRE(conditioned.items.back().text == "99999" && conditioned.items.back().count == 1);
+    std::vector<Id> first{1, 2, 3};
+    auto early = distribution(t, 0, 0, {}, &first, &chosen);
+    REQUIRE(early.items.size() == 3 && early.items.front().first == 1);
     std::vector<std::thread> threads;
     std::atomic_int success{};
     for (int n = 0; n < 6; ++n)

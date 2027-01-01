@@ -177,6 +177,8 @@ static void openShape();
 @interface PKEditor (QA)
 - (void)verifyEditing;
 - (void)verifyQuick;
+- (void)verifyCount;
+- (void)verifyFilteredNavigation;
 - (void)verifyQuickKeys;
 - (void)verifyTypingDuringFind;
 - (void)verifyValues;
@@ -184,7 +186,213 @@ static void openShape();
 - (void)verifyShape:(double)openMs;
 - (void)verifyLarge:(double)openMs;
 @end
+static NSTextField *filterCount(NSView *panel) {
+    for (NSView *child in panel.subviews)
+        if ([child.identifier isEqualToString:@"filterCount"])
+            return (NSTextField *)child;
+    return nil;
+}
 @implementation PKEditor (QA)
+- (void)verifyFilteredNavigation {
+    [self.window makeKeyAndOrderFront:nil];
+    self.window.appearance =
+        [NSAppearance appearanceNamed:[mode hasSuffix:@"light"] ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua];
+    CHECK(_sample && _header && _grid.rowCount == 1200 && _table->cell(5, 3) == "230.64");
+    CHECK(_grid.selection.row == 4 && _grid.selection.col == 3);
+    [self focusGrid];
+    [self filterAtRow:5 column:3];
+    until(
+        ^BOOL {
+            return !self.busy;
+        },
+        ^{
+            PKGrid *grid = self.grid;
+            CHECK(grid.rowCount == 3 && [grid physical:grid.selection.row] == 5);
+            CHECK([grid physical:1] == 16 && [grid physical:2] == 156);
+            for (auto z : {0.7, 1., 1.5, 2.0}) {
+                [grid setZoom:z];
+                CGFloat numberWidth =
+                    [@"1200" sizeWithAttributes:@{NSFontAttributeName : Digits(11.5 * z, NSFontWeightMedium)}]
+                        .width;
+                CHECK(NSWidth(grid.subviews[1].frame) >= ceil(numberWidth) + 18);
+                [grid selectPhysical:5 column:3];
+                [grid handleKey:key(self, kVK_ANSI_7, @"7")];
+                NSTextView *ed = (NSTextView *)self.window.firstResponder;
+                CHECK(grid.editing && [ed.string isEqual:@"7"] && [self->_value.stringValue isEqual:@"7"]);
+                [ed insertText:@"89" replacementRange:ed.selectedRange];
+                CHECK([ed.string isEqual:@"789"] && [self->_value.stringValue isEqual:@"789"]);
+                shot(self.window, [NSString stringWithFormat:@"nav-%d", (int)(z * 100)]);
+                [ed doCommandBySelector:@selector(cancelOperation:)];
+                CHECK(!grid.editing && !self.dirty && [self->_value.stringValue isEqual:@"230.64"]);
+            }
+            [grid setZoom:1];
+            [grid selectPhysical:16 column:3];
+            [grid edit:nil];
+            CHECK(grid.editing);
+            [NSApp postEvent:key(self, kVK_Return, @"\r", NSEventModifierFlagShift) atStart:YES];
+            until(
+                ^BOOL {
+                    return !grid.editing;
+                },
+                ^{
+                    CHECK([grid physical:grid.selection.row] == 5);
+                    [grid selectPhysical:16 column:3];
+                    [self.window makeFirstResponder:self->_value];
+                    writeText(self->_value, @"230.64");
+                    CHECK(self->_editingBar);
+                    [NSApp postEvent:key(self, kVK_Return, @"\r", NSEventModifierFlagShift) atStart:YES];
+                    until(
+                        ^BOOL {
+                            return !self->_editingBar;
+                        },
+                        ^{
+                            CHECK([grid physical:grid.selection.row] == 5 && !self.dirty);
+                            [grid edit:@"8"];
+                            [(NSTextView *)self.window.firstResponder
+                                doCommandBySelector:@selector(insertNewline:)];
+                            until(
+                                ^BOOL {
+                                    return !self->_pendingRows && !self.busy;
+                                },
+                                ^{
+                                    CHECK(grid.rowCount == 2 && [grid physical:grid.selection.row] == 16);
+                                    CHECK(self.table->cell(5, 3) == "8" && self.table->cell(16, 3) == "230.64");
+                                    [grid edit:@"7"];
+                                    [(NSTextView *)self.window.firstResponder
+                                        doCommandBySelector:@selector(insertTab:)];
+                                    until(
+                                        ^BOOL {
+                                            return !self->_pendingRows && !self.busy;
+                                        },
+                                        ^{
+                                            CHECK(grid.rowCount == 1 &&
+                                                  [grid physical:grid.selection.row] == 156 &&
+                                                  grid.selection.col == 4);
+                                            [self undoChange:nil];
+                                            until(
+                                                ^BOOL {
+                                                    return !self.busy;
+                                                },
+                                                ^{
+                                                    CHECK(grid.rowCount == 2 &&
+                                                          [grid physical:grid.selection.row] == 16 &&
+                                                          grid.selection.col == 3);
+                                                    [self undoChange:nil];
+                                                    until(
+                                                        ^BOOL {
+                                                            return !self.busy;
+                                                        },
+                                                        ^{
+                                                            CHECK(grid.rowCount == 3 &&
+                                                                  [grid physical:grid.selection.row] == 5 &&
+                                                                  grid.selection.col == 3 && !self.dirty);
+                                                            [self clearFilters:nil];
+                                                            CHECK(grid.rowCount == 1200 &&
+                                                                  [grid physical:grid.selection.row] == 5);
+                                                            done();
+                                                        });
+                                                });
+                                        });
+                                });
+                        });
+                });
+        });
+}
+- (void)verifyCount {
+    [self.window makeKeyAndOrderFront:nil];
+    CHECK(_header && _grid.rowCount == 1123421);
+    [self focusGrid];
+    [_grid selectPhysical:5 column:0];
+    [self filterCurrentColumn:nil];
+    auto panel = _quickPopover.contentViewController.view;
+    auto list = (NSTableView *)findView(panel, NSTableView.class);
+    auto input = (NSSearchField *)findView(panel, NSSearchField.class);
+    auto count = filterCount(panel);
+    CHECK(count && list && input);
+    until(
+        ^BOOL {
+            return list.numberOfRows == 100000;
+        },
+        ^{
+            // Both matches are beyond the bounded value list. The first
+            // calculation must be cancelled when the query changes.
+            CHECK([count.stringValue containsString:@"сокращён"]);
+            writeText(input, @">= 1");
+            Later(.04, ^{
+                writeText(input, @"> 1123419");
+                until(
+                    ^BOOL {
+                        return [count.stringValue hasPrefix:@"2 строки из "];
+                    },
+                    ^{
+                        CHECK([count.stringValue containsString:Count(1123421)]);
+                        CHECK(list.numberOfRows == 2);
+                        auto last = [list viewAtColumn:0 row:1 makeIfNecessary:YES];
+                        NSButton *option = (NSButton *)last.subviews.lastObject;
+                        CHECK([option.title isEqual:@"01123421"]);
+                        shot(panel.window, @"count-outside-list");
+                        // Multi-select both values beyond the initial cap.
+                        for (NSInteger i = 0; i < list.numberOfRows; ++i) {
+                            auto row = [list viewAtColumn:0 row:i makeIfNecessary:YES];
+                            [(NSButton *)row.subviews.firstObject performClick:nil];
+                        }
+                        CHECK([count.stringValue hasPrefix:@"2 строки из "]);
+                        [(NSTextView *)input.currentEditor doCommandBySelector:@selector(insertNewline:)];
+                        until(
+                            ^BOOL {
+                                return !self.busy && !self->_quickPopover.shown;
+                            },
+                            ^{
+                                CHECK(self.grid.rowCount == 2 && [self.grid physical:0] == 1123420);
+                                CHECK([self.grid physical:1] == 1123421);
+                                CHECK(self->_columnFilters.at(0).choices.contains("01123421"));
+                                CHECK(self->_columnFilters.at(0).choices.contains("01123420"));
+                                [self.grid selectPhysical:1123420 column:1];
+                                [self findInColumn:nil];
+                                self->_filter.selected = YES;
+                                writeText(self->_search, @"Пермь");
+                                [self focusGrid];
+                                until(
+                                    ^BOOL {
+                                        return !self->_waitingFind && self.grid.rowCount == 1;
+                                    },
+                                    ^{
+                                        CHECK([self.grid physical:0] == 1123421);
+                                        [self filterCurrentColumn:nil];
+                                        auto second = self->_quickPopover.contentViewController.view;
+                                        auto options = (NSTableView *)findView(second, NSTableView.class);
+                                        until(
+                                            ^BOOL {
+                                                return options.numberOfRows > 0;
+                                            },
+                                            ^{
+                                                CHECK(options.numberOfRows == 1);
+                                                [self->_quickPopover close];
+                                                [self.grid selectPhysical:1123421 column:0];
+                                                [self filterCurrentColumn:nil];
+                                                auto third = self->_quickPopover.contentViewController.view;
+                                                auto note = filterCount(third);
+                                                until(
+                                                    ^BOOL {
+                                                        return [note.stringValue hasPrefix:@"1 строка из "];
+                                                    },
+                                                    ^{
+                                                        CHECK([note.stringValue isEqual:@"1 строка из 1"]);
+                                                        [self->_quickPopover close];
+                                                        [self closeFind:nil];
+                                                        CHECK(self.grid.rowCount == 2);
+                                                        [self clearFilters:nil];
+                                                        CHECK(!self.dirty && self.grid.rowCount == 1123421);
+                                                        done();
+                                                    });
+                                            });
+                                    });
+                            });
+                    });
+            });
+        });
+}
+
 - (void)verifyTypingDuringFind {
     [self.window makeKeyAndOrderFront:nil];
     [_grid select:Selection::cell(4, 3) reveal:YES];
@@ -311,6 +519,7 @@ static void openShape();
                     [list selectRowIndexes:[NSIndexSet indexSetWithIndex:1] byExtendingSelection:NO];
                     [list keyDown:key(self, kVK_Space, @" ")];
                     CHECK(self->_quickPopover.shown);
+                    CHECK([filterCount(content).stringValue hasPrefix:@"146 строк из "]);
                     [list keyDown:key(self, kVK_Return, @"\r")];
                     until(
                         ^BOOL {
@@ -437,6 +646,8 @@ static void openShape();
                     return list.numberOfRows == 399;
                 },
                 ^{
+                    CHECK(
+                        [filterCount(panel).stringValue hasPrefix:[Rows(28729) stringByAppendingString:@" из "]]);
                     shot(panel.window, @"filter-numbers");
                     [(NSTextView *)input.currentEditor doCommandBySelector:@selector(insertNewline:)];
                     until(
@@ -1106,11 +1317,11 @@ void RunIntegration(PKApp *app) {
         [session openURL:url([NSString stringWithFormat:@"orders-%@.csv", [mode substringFromIndex:5]]) sample:NO];
         return;
     }
-    if ([mode hasPrefix:@"studio-log"]) {
+    if ([mode hasPrefix:@"studio-log"] || [mode isEqual:@"quick-nav"]) {
         [app openLog:nil];
         return;
     }
-    if ([mode isEqualToString:@"studio-cancel"]) {
+    if ([mode isEqualToString:@"studio-cancel"] || [mode isEqual:@"quick-count"]) {
         [session openURL:url(@"orders-100.csv") sample:NO];
         return;
     }
@@ -1171,6 +1382,10 @@ void EditorReady(PKEditor *editor) {
             [editor verifyVariants];
         else if ([mode hasPrefix:@"studio"])
             [editor verifyStudio];
+        else if ([mode isEqualToString:@"quick-nav"])
+            [editor verifyFilteredNavigation];
+        else if ([mode isEqualToString:@"quick-count"])
+            [editor verifyCount];
         else if ([mode isEqualToString:@"quick-keys"])
             [editor verifyQuickKeys];
         else if ([mode isEqualToString:@"quick-find"])

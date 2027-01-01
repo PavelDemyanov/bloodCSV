@@ -179,6 +179,14 @@ using namespace pk;
     [self refreshStatus];
     [self updateFindButtons];
 }
+- (Query)currentQuery {
+    return Query{UTF(_search.stringValue),
+                 bool(_matchCase.selected),
+                 bool(_whole.selected),
+                 bool(_regex.selected),
+                 _scope.selectedTag < 0 ? none : Id(_scope.selectedTag),
+                 _header ? 1u : 0u};
+}
 - (void)refreshFind:(BOOL)jump {
     if (_pendingFind)
         _pendingFind->store(true);
@@ -191,12 +199,7 @@ using namespace pk;
         [self publishRows];
         return;
     }
-    Query query{UTF(_search.stringValue),
-                bool(_matchCase.selected),
-                bool(_whole.selected),
-                bool(_regex.selected),
-                _scope.selectedTag < 0 ? none : Id(_scope.selectedTag),
-                _header ? 1u : 0u};
+    Query query = [self currentQuery];
     Snapshot snapshot = _table;
     auto visible = _quickRows;
     auto token = std::make_shared<std::atomic_bool>(false);

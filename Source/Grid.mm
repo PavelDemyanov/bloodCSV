@@ -215,7 +215,6 @@ using namespace pk;
         _numeric.assign(n, false);
         [self sample:0 end:std::min<Id>(n, 240)];
     }
-    _gutter = std::clamp<CGFloat>(28 + std::to_string(_table->height()).size() * 8, 55, 112);
     [self updateDimensions];
     if (reset)
         [_scroll.contentView scrollToPoint:NSZeroPoint];
@@ -326,6 +325,9 @@ using namespace pk;
     [self refresh];
 }
 - (void)updateDimensions {
+    // Filters keep physical row numbers, including a long last row at 200%.
+    if (_table)
+        _gutter = std::max<CGFloat>(55, ceil(28 + std::to_string(_table->height()).size() * 8 * _zoom));
     _rowH = round(30 * _zoom);
     _head = round((_header ? 37 : 30) * _zoom);
     _x.resize(_widths.size() + 1);

@@ -148,6 +148,7 @@ struct Revision {
 - (void)editCell:(id)sender;
 @end
 @interface PKEditor (FindActions)
+- (pk::Query)currentQuery;
 - (void)refreshFind:(BOOL)jump;
 - (void)activateFind:(BOOL)replace;
 - (void)scopeOptions;

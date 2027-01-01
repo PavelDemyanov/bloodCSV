@@ -13,11 +13,11 @@ struct ValueHash {
 // displayed entry while bounding the extra memory such a column can consume.
 // The summary of numeric and missing fields always covers the entire column.
 Distribution distribution(const Table& table, Id column, Id firstRow, const Cancel& cancel,
-                          const std::vector<Id> *rows) {
+                          const std::vector<Id> *rows, const ValueFilter *filter) {
     if (column >= table.width() || firstRow > table.height())
         throw std::out_of_range("Не найден столбец.");
     Distribution result;
-    result.total = rows ? rows->size() : table.height() - firstRow;
+    const Id entriesToScan = rows ? rows->size() : table.height() - firstRow;
     constexpr size_t maxItems = 100000;
     constexpr size_t maxBytes = 12 * 1024 * 1024;
     size_t used = 0;
@@ -26,23 +26,37 @@ Distribution distribution(const Table& table, Id column, Id firstRow, const Canc
         Id count;
     };
     std::unordered_map<string, Counter, ValueHash, std::equal_to<>> map;
+    // Keep previously checked values in reach when reopening a column of
+    // unique identifiers, even if they occur after the first 100,000 values.
+    if (filter && filter->selected) {
+        for (auto& key : *filter->selected) {
+            if (!(map.size() & 511))
+                poll(cancel);
+            map.emplace(key, Counter{none, 0});
+            used += key.size();
+        }
+    }
     Reader rd(table);
-    for (Id index = 0; index < result.total; ++index) {
+    for (Id index = 0; index < entriesToScan; ++index) {
         Id r = rows ? rows->at(index) : firstRow + index;
         if (r >= table.height())
             throw std::out_of_range("Проверьте диапазон строк.");
         if ((index & 1023) == 0)
             poll(cancel);
         auto field = rd.one(r, column);
+        View v = field.value_or(View{});
+        if (filter && filter->accept && !filter->accept(v))
+            continue;
+        ++result.total;
         if (!field) {
             ++result.absent;
-            continue;
+            if (!filter)
+                continue;
         }
-        View v = *field;
         double value;
         if (v.empty())
             ++result.empty;
-        else if (number(v, value)) {
+        else if (!filter && number(v, value)) {
             if (!result.numbers)
                 result.minimum = result.maximum = value;
             else {
@@ -58,6 +72,8 @@ Distribution distribution(const Table& table, Id column, Id firstRow, const Canc
         }
         auto i = map.find(v);
         if (i != map.end()) {
+            if (!i->second.count)
+                i->second.first = r;
             ++i->second.count;
             continue;
         }
@@ -73,10 +89,14 @@ Distribution distribution(const Table& table, Id column, Id firstRow, const Canc
     entries.reserve(map.size());
     while (!map.empty()) {
         auto node = map.extract(map.begin());
-        entries.push_back({std::move(node.key()), node.mapped().first, node.mapped().count});
+        if (node.mapped().count)
+            entries.push_back({std::move(node.key()), node.mapped().first, node.mapped().count});
     }
     std::sort(entries.begin(), entries.end(),
               [](auto& a, auto& b) { return a.count != b.count ? a.count > b.count : a.first < b.first; });
+    if (filter && filter->selected && !filter->selected->empty())
+        std::stable_partition(entries.begin(), entries.end(),
+                              [&](auto& entry) { return filter->selected->contains(entry.text); });
     poll(cancel);
     return result;
 }

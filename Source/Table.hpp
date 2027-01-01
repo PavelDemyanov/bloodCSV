@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -217,8 +218,14 @@ struct Distribution {
     Id total = 0, empty = 0, absent = 0, numbers = 0, omitted = 0;
     double minimum = 0, maximum = 0, sum = 0;
 };
+// The inspector distinguishes absent fields from empty ones. A filter
+// instead compares both as empty and can restrict the values before the cap.
+struct ValueFilter {
+    std::function<bool(View)> accept;
+    const std::set<string, std::less<>> *selected = nullptr;
+};
 Distribution distribution(const Table&, Id column, Id firstRow, const Cancel& cancel = {},
-                          const std::vector<Id> *rows = nullptr);
+                          const std::vector<Id> *rows = nullptr, const ValueFilter *filter = nullptr);
 std::vector<Id> matchingValues(const Distribution&, View needle, const Cancel& cancel = {});
 
 struct Query {

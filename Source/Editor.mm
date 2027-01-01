@@ -352,7 +352,7 @@ static void flat(NSTextField *v) {
         return;
     Id all = _table->height() - (_header ? 1 : 0);
     NSString *rows =
-        _grid.filtered ? [NSString stringWithFormat:@"%@ из %@", Count(_grid.rowCount), Rows(all)] : Rows(all);
+        _grid.filtered ? [NSString stringWithFormat:@"%@ из %@", Rows(_grid.rowCount), Count(all)] : Rows(all);
     NSString *size = _recentBytes ? [NSString stringWithFormat:@"   ·   %@", FileSize(_recentBytes)] : @"";
     NSString *newCounts = [NSString stringWithFormat:@"%@   ×   %@%@", rows, Columns(_table->width()), size];
     if (![_counts.stringValue isEqualToString:newCounts]) {
@@ -619,9 +619,10 @@ static void flat(NSTextField *v) {
         if (v == _address)
             [self navigate];
         else if (v == _value) {
+            int step = (NSApp.currentEvent.modifierFlags & NSEventModifierFlagShift) ? -1 : 1;
             [self finishValue];
             [self focusGrid];
-            [_grid moveByRows:1 columns:0 extend:NO];
+            [_grid moveByRows:step columns:0 extend:NO];
         } else if (v == _search) {
             if (NSApp.currentEvent.modifierFlags & NSEventModifierFlagShift)
                 [self previousMatch:nil];

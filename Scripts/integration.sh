@@ -10,7 +10,7 @@ fi
 if [[ $# -eq 0 ]]; then set -- edit large roundtrip; fi
 for run in "$@"; do
     case "$run" in
-        edit|history|large|series|roundtrip|repeat|panels|scroll|bulk-30|bulk-50|bulk-100) ;;
+        edit|history|large|series|roundtrip|repeat|panels|scroll|bulk-30|bulk-50|bulk-100|quick-nav|quick-count) ;;
         quick|quick-keys|quick-find|studio|studio-light|studio-log|studio-log-light|studio-detail|studio-options|studio-cancel|studio-layout|studio-tools|studio-tools-light|studio-variants|studio-files)
             if [[ ! -s "$PK_FIXTURES/Telemetry.csv" ]]; then
                 python3 Tests/telemetry.py "$PK_FIXTURES"

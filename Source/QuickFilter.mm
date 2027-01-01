@@ -113,6 +113,7 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
 @property (nonatomic) BOOL header;
 @property (nonatomic) Snapshot table;
 @property (nonatomic) Filters filters;
+@property (nonatomic) Query findQuery;
 @property (nonatomic) std::shared_ptr<const Results> subset;
 @end
 
@@ -121,11 +122,14 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
     NSTableView *_list;
     NSTextField *_notice;
     PKTool *_apply, *_reset;
-    std::shared_ptr<const Distribution> _values;
+    std::shared_ptr<const Distribution> _values, _listed;
     Fields _shown;
     Cancel _load, _match;
     std::set<string, std::less<>> _checked;
     BOOL _edited, _marked;
+    std::shared_ptr<const Results> _available;
+    Id _checkedRows, _matchCount;
+    NSString *_validation;
 }
 - (void)loadView {
     auto root = [[PKFlipped alloc] initWithFrame:NSMakeRect(0, 0, 302, 354)];
@@ -205,6 +209,7 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
     [root addSubview:scroll];
     _notice = Label(@"Подсчёт значений…", 11.5, NSFontWeightRegular, Quiet());
     _notice.lineBreakMode = NSLineBreakByTruncatingTail;
+    _notice.identifier = @"filterCount";
     add(root, _notice, 15, 278, 272, 18);
     add(root, Divider(), 12, 300, 278, 1);
     auto cancel = Tool(nil, @"Отмена", @"Закрыть без изменений  Esc", self, @selector(cancelOperation:));
@@ -218,24 +223,41 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
     Snapshot t = _table;
     auto filters = _filters;
     auto subset = _subset;
+    auto findQuery = _findQuery;
     Id c = _column;
     bool header = _header;
     __weak PKQuickFilter *weak = self;
     Worker(^{
         try {
             auto rows = filtered(*t, header, filters, subset, job, c);
-            auto d =
-                std::make_shared<Distribution>(distribution(*t, c, header, job, rows ? &rows->rows : nullptr));
-            if (filters.contains(c) && !filters.at(c).choices.empty()) {
-                const auto& chosen = filters.at(c).choices;
-                std::stable_partition(d->items.begin(), d->items.end(),
-                                      [&](const auto& entry) { return chosen.contains(entry.text); });
+            if (!findQuery.text.empty()) {
+                // Editing an existing condition must allow additional values
+                // without undoing an independent "only search matches" scope.
+                auto found = search(*t, findQuery, job, rows ? &rows->rows : nullptr);
+                auto matches = std::make_shared<Results>();
+                matches->rows = std::move(found.rows);
+                rows = std::move(matches);
+            }
+            ValueFilter mode;
+            if (filters.contains(c) && !filters.at(c).choices.empty())
+                mode.selected = &filters.at(c).choices;
+            auto d = std::make_shared<Distribution>(
+                distribution(*t, c, header, job, rows ? &rows->rows : nullptr, &mode));
+            Id checkedRows = 0;
+            if (mode.selected) {
+                for (auto& entry : d->items) {
+                    if (!mode.selected->contains(entry.text))
+                        break;
+                    checkedRows += entry.count;
+                }
             }
             Main(^{
                 PKQuickFilter *s = weak;
                 if (!s || job->load())
                     return;
-                s->_values = d;
+                s->_values = s->_listed = d;
+                s->_available = rows;
+                s->_checkedRows = checkedRows;
                 [s refresh];
             });
         } catch (const Cancelled&) {
@@ -269,14 +291,40 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
     return !_checked.empty() && (_marked || !_search.stringValue.length);
 }
 - (void)updateButton {
-    _apply.title =
-        self.applyChecks ? [NSString stringWithFormat:@"Показать (%@)", Count(_checked.size())] : @"Применить";
+    const bool checks = self.applyChecks;
+    _apply.title = checks ? [NSString stringWithFormat:@"Показать (%@)", Count(_checked.size())] : @"Применить";
     _apply.accessibilityLabel = _apply.title;
-    _apply.enabled = !_checked.empty() || _search.stringValue.length;
+    _apply.enabled = checks || (_search.stringValue.length && !_validation);
     _list.allowsEmptySelection = YES;
     _reset.enabled = _filters.contains(_column) || _edited || !_checked.empty();
+    if (!_values)
+        return;
+    if (!checks && _validation) {
+        [self error:_validation];
+        return;
+    }
+    _notice.textColor = Quiet();
+    _notice.toolTip = @"Return применит условие. В списке ↓ и ↑ перемещают курсор, пробел отмечает значения.";
+    if (!checks && !_search.stringValue.length) {
+        _notice.stringValue = _values->omitted  ? @"Список сокращён. Условие проверит все строки."
+                              : !_values->total ? @"Подходящих строк нет"
+                                                : @"Нажмите значение или отметьте несколько.";
+        return;
+    }
+    Id count = checks ? _checkedRows : _matchCount;
+    if (count == none) {
+        _notice.stringValue = @"Подсчёт строк…";
+        return;
+    }
+    _notice.stringValue = [NSString stringWithFormat:@"%@ из %@", Rows(count), Count(_values->total)];
+    if (_listed && _listed->omitted) {
+        _notice.toolTip = @"Список значений сокращён. Подсчёт и фильтрация учитывают все строки.";
+        _notice.stringValue = [_notice.stringValue stringByAppendingString:@"  ·  список сокращён"];
+    }
 }
 - (void)refresh {
+    _matchCount = none;
+    _validation = nil;
     [self updateButton];
     if (!_values)
         return;
@@ -285,52 +333,81 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
     auto job = _match = std::make_shared<std::atomic_bool>();
     string text = UTF(_search.stringValue);
     auto values = _values;
+    bool rescan = values->omitted && !text.empty();
     auto c = _column;
+    auto available = _available;
+    Snapshot table = _table;
+    bool header = _header;
     __weak PKQuickFilter *weak = self;
-    Worker(^{
-        try {
-            Fields rows;
-            if (text.empty())
-                rows = matchingValues(*values, "", job);
-            else {
-                auto test = conditionTest(quickCondition(c, text));
-                for (Id i = 0; i < values->items.size(); ++i) {
-                    if (!(i & 511))
-                        poll(job);
-                    if (test(values->items[i].text))
-                        rows.push_back(i);
+    // Do not leave an old, clickable row under the pointer when the search
+    // has changed. Large unique columns are scanned only after typing pauses.
+    if (!_shown.empty()) {
+        _shown.clear();
+        [_list deselectAll:nil];
+        [_list reloadData];
+    }
+    void (^start)() = ^{
+        if (job->load())
+            return;
+        Worker(^{
+            try {
+                auto listed = values;
+                Fields rows;
+                Id matches = 0;
+                if (text.empty())
+                    rows = matchingValues(*values, "", job);
+                else {
+                    auto test = conditionTest(quickCondition(c, text));
+                    if (rescan) {
+                        // Test the value before applying the distinct-value
+                        // limit. Even the last identifier is then selectable.
+                        ValueFilter mode{std::move(test)};
+                        listed = std::make_shared<Distribution>(
+                            distribution(*table, c, header, job, available ? &available->rows : nullptr, &mode));
+                        rows = matchingValues(*listed, "", job);
+                        matches = listed->total;
+                    } else {
+                        for (Id i = 0; i < listed->items.size(); ++i) {
+                            if (!(i & 511))
+                                poll(job);
+                            if (test(listed->items[i].text)) {
+                                rows.push_back(i);
+                                matches += listed->items[i].count;
+                            }
+                        }
+                    }
                 }
+                auto results = std::make_shared<Fields>(std::move(rows));
+                Main(^{
+                    PKQuickFilter *s = weak;
+                    if (!s || job->load())
+                        return;
+                    s->_listed = listed;
+                    s->_shown = std::move(*results);
+                    s->_matchCount = matches;
+                    [s->_list deselectAll:nil];
+                    [s->_list reloadData];
+                    if (!s->_shown.empty())
+                        [s->_list scrollRowToVisible:0];
+                    [s updateButton];
+                });
+            } catch (const Cancelled&) {
+            } catch (const std::exception& e) {
+                NSString *message = NSStr(e.what());
+                Main(^{
+                    PKQuickFilter *s = weak;
+                    if (!s || job->load())
+                        return;
+                    s->_validation = message;
+                    [s updateButton];
+                });
             }
-            auto results = std::make_shared<Fields>(std::move(rows));
-            Main(^{
-                PKQuickFilter *s = weak;
-                if (!s || job->load())
-                    return;
-                s->_shown = std::move(*results);
-                [s->_list deselectAll:nil];
-                [s->_list reloadData];
-                if (!s->_shown.empty())
-                    [s->_list scrollRowToVisible:0];
-                s->_notice.textColor = Quiet();
-                s->_notice.stringValue = values->omitted     ? @"Список сокращён. Условие проверит все строки."
-                                         : s->_shown.empty() ? @"Подходящих значений нет"
-                                                             : @"Нажмите значение или отметьте несколько.";
-                s->_notice.toolTip =
-                    @"Return применит условие. В списке ↓ и ↑ перемещают курсор, пробел отмечает значения.";
-            });
-        } catch (const Cancelled&) {
-        } catch (const std::exception& e) {
-            NSString *message = NSStr(e.what());
-            Main(^{
-                PKQuickFilter *s = weak;
-                if (!s || job->load())
-                    return;
-                s->_shown.clear();
-                [s->_list reloadData];
-                [s error:message];
-            });
-        }
-    });
+        });
+    };
+    if (rescan)
+        Later(.12, start);
+    else
+        start();
 }
 - (void)controlTextDidChange:(NSNotification *)note {
     _edited = YES;
@@ -372,7 +449,7 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
         add(cell, box, 3, 5, 21, 20);
         add(cell, option, 25, 1, col.width - 25, 28);
     }
-    auto& e = _values->items[_shown[row]];
+    auto& e = _listed->items[_shown[row]];
     NSButton *box = (NSButton *)cell.subviews[0];
     PKFilterOption *option = (PKFilterOption *)cell.subviews[1];
     box.tag = _shown[row];
@@ -390,14 +467,19 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
 - (void)chooseValue:(NSButton *)option {
     [self chooseRow:option.tag];
 }
-- (void)check:(NSButton *)box {
-    auto& v = _values->items[box.tag].text;
-    if (box.state == NSControlStateValueOn)
-        _checked.insert(v);
-    else
-        _checked.erase(v);
+- (void)setChoice:(Id)i checked:(BOOL)checked {
+    const auto& entry = _listed->items[i];
+    if (checked) {
+        if (_checked.insert(entry.text).second)
+            _checkedRows += entry.count;
+    } else if (_checked.erase(entry.text))
+        _checkedRows -= entry.count;
     _marked = _edited = YES;
     [self updateButton];
+}
+- (void)check:(NSButton *)box {
+    if (box.tag >= 0 && size_t(box.tag) < _listed->items.size())
+        [self setChoice:box.tag checked:box.state == NSControlStateValueOn];
 }
 - (void)keyPressed:(unsigned short)code {
     if (code == kVK_Escape) {
@@ -408,13 +490,10 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
     if (row < 0 || size_t(row) >= _shown.size())
         return;
     if (code == kVK_Space) {
-        auto& value = _values->items[_shown[row]].text;
-        if (!_checked.erase(value))
-            _checked.insert(value);
-        _marked = _edited = YES;
+        auto& value = _listed->items[_shown[row]].text;
+        [self setChoice:_shown[row] checked:!_checked.contains(value)];
         [_list reloadDataForRowIndexes:[NSIndexSet indexSetWithIndex:row]
                          columnIndexes:[NSIndexSet indexSetWithIndex:0]];
-        [self updateButton];
     } else if (!_checked.empty())
         [self apply:nil];
     else
@@ -429,7 +508,7 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
     Condition c;
     c.col = _column;
     c.op = "in";
-    c.choices.insert(_values->items[_shown[row]].text);
+    c.choices.insert(_listed->items[_shown[row]].text);
     [self commit:std::move(c)];
 }
 - (void)sort:(NSButton *)button {
@@ -448,6 +527,7 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
 - (void)reset:(id)sender {
     if (!_filters.contains(_column)) {
         _checked.clear();
+        _checkedRows = 0;
         _search.stringValue = @"";
         _marked = _edited = NO;
         [self refresh];
@@ -509,6 +589,14 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
     content.table = _table;
     content.filters = _columnFilters;
     content.subset = _fixedRows;
+    if (_isFind && _filter.selected && _search.stringValue.length) {
+        if (_results && !_waitingFind && !_columnFilters.contains(column)) {
+            // Search results already include all active filters.
+            content.subset = _results;
+            content.filters = Filters{};
+        } else if (_results || _waitingFind)
+            content.findQuery = [self currentQuery];
+    }
     _quickPopover = [NSPopover new];
     _quickPopover.contentViewController = content;
     _quickPopover.delegate = self;
