@@ -1,4 +1,5 @@
 #import "StudioPanel.h"
+#import "UserFile.h"
 #import "StudioJSON.h"
 using namespace pk;
 using namespace pk::studio;
@@ -14,18 +15,18 @@ NSURL *indexPage() {
 }
 NSData *json(id obj) {
     if (![NSJSONSerialization isValidJSONObject:obj])
-        throw std::runtime_error("Проверьте параметры рецепта.");
+        throw std::runtime_error(pk::tr("Проверьте параметры рецепта."));
     NSData *encoded = [NSJSONSerialization dataWithJSONObject:obj options:NSJSONWritingSortedKeys error:nullptr];
     if (!encoded || encoded.length > 8 * 1024 * 1024)
-        throw std::runtime_error("Рецепты не должны превышать 8 МБ.");
+        throw std::runtime_error(pk::tr("Рецепты не должны превышать 8 МБ."));
     return encoded;
 }
 NSDictionary *decode(NSData *data) {
     if (!data || data.length > 8 * 1024 * 1024)
-        throw std::runtime_error("Нужен JSON размером до 8 МБ.");
+        throw std::runtime_error(pk::tr("Нужен JSON размером до 8 МБ."));
     id d = [NSJSONSerialization JSONObjectWithData:data options:0 error:nullptr];
     if (![d isKindOfClass:NSDictionary.class])
-        throw std::runtime_error("Неверный формат рецепта.");
+        throw std::runtime_error(pk::tr("Неверный формат рецепта."));
     return d;
 }
 NSDictionary *library() {
@@ -64,7 +65,7 @@ NSDictionary *library() {
         return;
     [self commitControls];
     if (_waitingFind && _filter.selected) {
-        [self status:@"Дождитесь окончания поиска"];
+        [self status:PKL(@"Дождитесь окончания поиска")];
         return;
     }
     auto session = std::make_shared<Workspace>();
@@ -115,11 +116,17 @@ NSDictionary *library() {
         _session = std::move(session);
         win.delegate = self;
         win.releasedWhenClosed = NO;
-        win.title = @"Данные";
+        win.title = PKL(@"Данные");
         win.contentMinSize = NSMakeSize(MIN(w, 840), MIN(h, 500));
         win.backgroundColor = Panel();
         win.appearance = owner.window.appearance;
         auto cfg = [WKWebViewConfiguration new];
+        NSString *language =
+            pk::english() ? @"window.bloodCSVLanguage = 'en';" : @"window.bloodCSVLanguage = 'ru';";
+        WKUserScript *localization = [[WKUserScript alloc] initWithSource:language
+                                                            injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+                                                         forMainFrameOnly:YES];
+        [cfg.userContentController addUserScript:localization];
         cfg.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
         cfg.preferences.javaScriptCanOpenWindowsAutomatically = NO;
         [cfg.userContentController addScriptMessageHandlerWithReply:self
@@ -129,7 +136,7 @@ NSDictionary *library() {
         _web.navigationDelegate = self;
         _web.autoresizingMask = NSViewHeightSizable | NSViewWidthSizable;
         _web.underPageBackgroundColor = Panel();
-        _web.accessibilityLabel = @"Массовая правка и анализ данных";
+        _web.accessibilityLabel = PKL(@"Массовая правка и анализ данных");
         [win.contentView addSubview:_web];
     }
     return self;
@@ -191,13 +198,13 @@ NSDictionary *library() {
 - (void)webView:(WKWebView *)webView didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error {
     if (!_closing && error.code != NSURLErrorCancelled) {
         [self dismiss];
-        Alert(_owner.window, @"Не удалось открыть инструменты", error.localizedDescription);
+        Alert(_owner.window, PKL(@"Не удалось открыть инструменты"), error.localizedDescription);
     }
 }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView {
     if (!_closing) {
         [self dismiss];
-        [_owner status:@"Панель закрыта. Исходная таблица сохранена в памяти."];
+        [_owner status:PKL(@"Панель закрыта. Исходная таблица сохранена в памяти.")];
     }
 }
 - (void)choose:(NSString *)cmd reply:(Response)reply message:(NSDictionary *)message {
@@ -220,17 +227,17 @@ NSDictionary *library() {
                 stepsFrom(value[@"steps"]);
                 auto data = json(value);
                 string target = url.fileSystemRepresentation;
-                writeAtomic(View(static_cast<const char *>(data.bytes), data.length), target,
-                            self->_session->destination(target));
+                writeUserFile(View(static_cast<const char *>(data.bytes), data.length), target,
+                              self->_session->destination(target));
                 self->_lastPath = url.path;
                 reply(@{@"path" : url.path}, nil);
             } else {
                 auto attrs = [NSFileManager.defaultManager attributesOfItemAtPath:url.path error:nullptr];
                 if (!attrs || attrs.fileSize > 8 * 1024 * 1024)
-                    throw std::runtime_error("Максимальный размер рецепта — 8 МБ.");
+                    throw std::runtime_error(pk::tr("Максимальный размер рецепта — 8 МБ."));
                 auto value = decode([NSData dataWithContentsOfURL:url]);
                 if (text(value[@"version"]) != "1")
-                    throw std::runtime_error("Версия рецепта не поддерживается.");
+                    throw std::runtime_error(pk::tr("Версия рецепта не поддерживается."));
                 stepsFrom(value[@"steps"]);
                 reply(value, nil);
             }
@@ -248,10 +255,10 @@ NSDictionary *library() {
     if (output) {
         panel = NSSavePanel.savePanel;
         panel.canCreateDirectories = YES;
-        panel.nameFieldStringValue = recipe ? @"Рецепт bloodCSV.json" : @"Результат bloodCSV.csv";
+        panel.nameFieldStringValue = recipe ? PKL(@"Рецепт bloodCSV.json") : PKL(@"Результат bloodCSV.csv");
         panel.allowedContentTypes =
             recipe ? @[ UTTypeJSON ] : @[ UTTypeCommaSeparatedText, UTTypeTabSeparatedText, UTTypePlainText ];
-        panel.prompt = @"Сохранить";
+        panel.prompt = PKL(@"Сохранить");
     } else {
         NSOpenPanel *open = NSOpenPanel.openPanel;
         open.canChooseDirectories = folder;
@@ -260,15 +267,15 @@ NSDictionary *library() {
         open.allowsMultipleSelection = [cmd isEqual:@"merge"];
         if (recipe)
             open.allowedContentTypes = @[ UTTypeJSON ];
-        open.prompt = folder ? @"Выбрать папку" : @"Открыть";
+        open.prompt = folder ? PKL(@"Выбрать папку") : PKL(@"Открыть");
         panel = open;
     }
-    panel.title = [cmd isEqual:@"batch"]   ? @"Проверить файлы в папке"
-                  : folder                 ? @"Создать новую папку с результатами"
-                  : recipe                 ? @"Рецепт bloodCSV"
-                  : output                 ? @"Сохранить копию"
-                  : [cmd isEqual:@"merge"] ? @"Объединить с текущей таблицей"
-                                           : @"Выбрать вторую таблицу";
+    panel.title = [cmd isEqual:@"batch"]   ? PKL(@"Проверить файлы в папке")
+                  : folder                 ? PKL(@"Создать новую папку с результатами")
+                  : recipe                 ? PKL(@"Рецепт bloodCSV")
+                  : output                 ? PKL(@"Сохранить копию")
+                  : [cmd isEqual:@"merge"] ? PKL(@"Объединить с текущей таблицей")
+                                           : PKL(@"Выбрать вторую таблицу");
     [panel beginSheetModalForWindow:self.window
                   completionHandler:^(NSModalResponse response) {
                       chosen(response != NSModalResponseOK ? @[]
@@ -310,7 +317,7 @@ NSDictionary *library() {
                     } else
                         replacement = state->prepared;
                     if (!replacement || replacement == state->base)
-                        throw std::runtime_error("Нет изменений для применения.");
+                        throw std::runtime_error(pk::tr("Нет изменений для применения."));
                 } else {
                     auto rows = std::make_shared<Results>();
                     if ([command isEqual:@"range"]) {
@@ -322,11 +329,11 @@ NSDictionary *library() {
                         rows->rows = timeRange(*state->base, eligible, x, [message[@"min"] doubleValue] - shift,
                                                [message[@"max"] doubleValue] - shift, job);
                         if (rows->rows.empty())
-                            throw std::runtime_error("В диапазоне нет строк.");
+                            throw std::runtime_error(pk::tr("В диапазоне нет строк."));
                         target = rule.primary();
                     } else {
                         if (!state->plan || text(message[@"category"]) == "extra")
-                            throw std::runtime_error("Выберите строки текущего файла.");
+                            throw std::runtime_error(pk::tr("Выберите строки текущего файла."));
                         rows->rows = state->plan->rowsFor(text(message[@"category"]), skipped);
                     }
                     focus = rows;
@@ -361,7 +368,7 @@ NSDictionary *library() {
                 }
                 auto owner = self->_owner;
                 if (!owner || owner.table != state->base) {
-                    reply(nil, @"Таблица изменилась. Откройте инструменты снова.");
+                    reply(nil, PKL(@"Таблица изменилась. Откройте инструменты снова."));
                     return;
                 }
                 if (result[@"path"])
@@ -371,7 +378,7 @@ NSDictionary *library() {
                     return;
                 [self dismiss];
                 if (replacement) {
-                    auto name = state->action.empty() ? @"Массовая правка" : NSStr(state->action);
+                    auto name = state->action.empty() ? PKAction(@"Массовая правка") : NSStr(state->action);
                     auto sel = state->selection;
                     Id start = state->first ? state->first - Id(state->header) : 0;
                     Id c = target == none ? sel.col : target;
@@ -380,7 +387,7 @@ NSDictionary *library() {
                                select:Selection::cell(start, c)
                         appendColumns:target != none];
                     [owner.grid select:owner.grid.selection reveal:YES];
-                    [owner status:[NSString stringWithFormat:@"%@   ·   Отменить ⌘Z", name]];
+                    [owner status:[NSString stringWithFormat:PKL(@"%@   ·   Отменить ⌘Z"), PKL(name)]];
                 } else {
                     [owner showFilteredRows:focus];
                     [owner.grid select:Selection::cell(0, target == none ? state->selection.col : target)
@@ -408,7 +415,7 @@ NSDictionary *library() {
                  replyHandler:(Response)reply {
     if (_closing || !incoming.frameInfo.isMainFrame ||
         ![incoming.webView.URL.standardizedURL.path isEqual:indexPage().standardizedURL.path]) {
-        reply(nil, @"Панель закрыта.");
+        reply(nil, PKL(@"Панель закрыта."));
         return;
     }
     try {
@@ -421,7 +428,7 @@ NSDictionary *library() {
             return;
         }
         if (_job) {
-            reply(nil, @"Дождитесь завершения операции.");
+            reply(nil, PKL(@"Дождитесь завершения операции."));
             return;
         }
         if ([cmd isEqual:@"close"]) {
@@ -476,10 +483,10 @@ NSDictionary *library() {
             auto& w = *_session;
             Id r = column(message[@"row"]), c = column(message[@"column"]);
             if (!r || r > w.base->height() - w.header || c >= w.base->width())
-                throw std::runtime_error("Ячейка вне таблицы.");
+                throw std::runtime_error(pk::tr("Ячейка вне таблицы."));
             auto owner = _owner;
             if (owner.table != w.base)
-                throw std::runtime_error("Таблица изменилась.");
+                throw std::runtime_error(pk::tr("Таблица изменилась."));
             r -= !w.header;
             reply(@{}, nil);
             [self dismiss];

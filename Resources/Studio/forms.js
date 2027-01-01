@@ -2,28 +2,28 @@
 
 const needsCondition = (o) => !["empty", "full", "number", "badNumber", "date", "badDate"].includes(o);
 const pair = (a, b) => '<div class="pair">' + a + b + "</div>";
-function colPick(action, id, file = doc, none = "Выбрать") {
+function colPick(action, id, file = doc, none = uiText("Выбрать")) {
   const c = col(id, file);
-  return `<button class="picker" data-act="${action}" title="${esc(c ? colFull(id, file) : none)}">${c ? `<span class="letter">${esc(c.letter)}</span>` : ""}<span class="ellipsis">${esc(c ? c.title || "Без названия" : none)}</span>${icon("down")}</button>`;
+  return `<button class="picker" data-act="${action}" title="${esc(c ? colFull(id, file) : none)}">${c ? `<span class="letter">${esc(c.letter)}</span>` : ""}<span class="ellipsis">${esc(c ? c.title || uiText("Без названия") : none)}</span>${icon("down")}</button>`;
 }
 function multiCol(key, ids, title, many = true) {
   if (ids.length <= 1)
-    return field(title, colPick("columns:" + key, ids[0]), many ? "Можно выбрать несколько столбцов" : "");
+    return field(title, colPick("columns:" + key, ids[0]), many ? uiText("Можно выбрать несколько столбцов") : "");
   const tags = ids
     .slice(0, 30)
     .map(
       (c) =>
-        `<button class="toned" data-act="removeCol:${key}:${c}" title="Убрать ${esc(colFull(c))}"><span class="ellipsis">${esc(colTitle(c))}</span>${icon("close")}</button>`,
+        `<button class="toned" data-act="removeCol:${key}:${c}" title="${uiText("Убрать")} ${esc(colFull(c))}"><span class="ellipsis">${esc(colTitle(c))}</span>${icon("close")}</button>`,
     )
     .join("");
   return field(
     title,
-    `<div class="taglist">${tags}${ids.length > 30 ? `<small>Ещё ${ids.length - 30}</small>` : ""}${btn("columns:" + key, "Изменить", "plus", "link")}</div>`,
+    `<div class="taglist">${tags}${ids.length > 30 ? `<small>${uiText("Ещё")} ${ids.length - 30}</small>` : ""}${btn("columns:" + key, uiText("Изменить"), "plus", "link")}</div>`,
   );
 }
 function opButton() {
   const o = ops[rule.op];
-  return `<button class="picker op" data-act="chooseOp" title="Выбрать действие">${icon(o.glyph)}<span class="ellipsis">${esc(o.label)}</span>${icon("down")}</button>`;
+  return `<button class="picker op" data-act="chooseOp" title="${uiText("Выбрать действие")}">${icon(o.glyph)}<span class="ellipsis">${esc(o.label)}</span>${icon("down")}</button>`;
 }
 function optionButton(action, items, current, title) {
   const found = items.find(([id]) => id === current);
@@ -43,12 +43,12 @@ function optionButton(action, items, current, title) {
   );
 }
 function scopeForm() {
-  const choice = [["all", "Все", "Все строки файла"]];
-  if (doc.filtered) choice.push(["visible", "Видимые", "После фильтра"]);
-  if (doc.selection.size > 0) choice.push(["selection", "Выделение", "Выделенные в таблице строки"]);
+  const choice = [["all", uiText("Все"), uiText("Все строки файла")]];
+  if (doc.filtered) choice.push(["visible", uiText("Видимые"), uiText("После фильтра")]);
+  if (doc.selection.size > 0) choice.push(["selection", uiText("Выделение"), uiText("Выделенные в таблице строки")]);
   const n = scope === "selection" ? doc.selection.size : scope === "visible" ? doc.visible : doc.height;
   let html =
-    `<div class="head"><h2>Строки</h2><small>${fmt(n)} из ${fmt(doc.height)}</small></div>` +
+    `<div class="head"><h2>${uiText("Строки")}</h2><small>${fmt(n)} ${uiText("из")} ${fmt(doc.height)}</small></div>` +
     segment("scope", choice, scope);
   if (rule.conditions.length) {
     html += `<div class="head">${
@@ -56,27 +56,27 @@ function scopeForm() {
         ? segment(
             "any",
             [
-              ["all", "И"],
-              ["any", "ИЛИ"],
+              ["all", uiText("И")],
+              ["any", uiText("ИЛИ")],
             ],
             rule.any ? "any" : "all",
           )
-        : "<h3>Условие</h3>"
+        : `<h3>${uiText("Условие")}</h3>`
     }
-      <div class="row gap0">${mini("saveFilter", "save", "Сохранить набор условий")}${mini("clearConditions", "bin", "Убрать все условия")}</div></div>`;
+      <div class="row gap0">${mini("saveFilter", "save", uiText("Сохранить набор условий"))}${mini("clearConditions", "bin", uiText("Убрать все условия"))}</div></div>`;
     html += rule.conditions
       .map((c, i) => {
         const test = (pickerKey) => `condition:${i}:${pickerKey}`;
         const text = !["gt", "gte", "lt", "lte", "before", "after", "numeric"].includes(c.op);
-        const op = optionButton("comparison:" + i, conditions, c.op, "Сравнение");
-        return `<div class="rule"><div class="row">${colPick("condition:" + i, c.col)}${mini("delCondition:" + i, "close", "Удалить условие")}</div>
-        ${needsCondition(c.op) ? pair(op, input(test("value"), c.value, text ? "Значение" : "Число или дата", 'aria-label="Значение условия"')) : op}
-        ${text && needsCondition(c.op) ? check(test("sensitive"), "Учитывать регистр", c.sensitive) : ""}</div>`;
+        const op = optionButton("comparison:" + i, conditions, c.op, uiText("Сравнение"));
+        return `<div class="rule"><div class="row">${colPick("condition:" + i, c.col)}${mini("delCondition:" + i, "close", uiText("Удалить условие"))}</div>
+        ${needsCondition(c.op) ? pair(op, input(test("value"), c.value, text ? uiText("Значение") : uiText("Число или дата"), uiText("aria-label=\"Значение условия\""))) : op}
+        ${text && needsCondition(c.op) ? check(test("sensitive"), uiText("Учитывать регистр"), c.sensitive) : ""}</div>`;
       })
       .join("");
   }
-  html += `<div class="spread">${btn("addCondition", "Условие", "plus", "link")}${library.filters.length ? btn("filters", "Сохранённые", "folder", "ghost") : ""}</div>`;
-  if (doc.filtered && scope === "all") html += '<p class="alert">В обработку войдут и скрытые строки.</p>';
+  html += `<div class="spread">${btn("addCondition", uiText("Условие"), "plus", "link")}${library.filters.length ? btn("filters", uiText("Сохранённые"), "folder", "ghost") : ""}</div>`;
+  if (doc.filtered && scope === "all") html += `<p class="alert">${uiText("В обработку войдут и скрытые строки.")}</p>`;
   return section(html);
 }
 function fieldInput(name, key, ph = "", attrs = "") {
@@ -85,12 +85,12 @@ function fieldInput(name, key, ph = "", attrs = "") {
 const flagInput = (key, label) => check("param:" + key, label, key === "newColumn" ? adding : !!rule.params[key]);
 const setting = (title, key, items) => field(title, select("param:" + key, items, rule.params[key]));
 const decimals = () =>
-  setting("Разделитель", "decimal", [
-    ["auto", "Исходный"],
-    ["dot", "Точка"],
-    ["comma", "Запятая"],
+  setting(uiText("Разделитель"), "decimal", [
+    ["auto", uiText("Исходный")],
+    ["dot", uiText("Точка")],
+    ["comma", uiText("Запятая")],
   ]);
-const digitsField = () => fieldInput("После запятой", "precision", "Авто", 'inputmode="numeric"');
+const digitsField = () => fieldInput(uiText("После запятой"), "precision", uiText("Авто"), 'inputmode="numeric"');
 function valuesForm() {
   const o = rule.op,
     p = rule.params,
@@ -100,8 +100,8 @@ function valuesForm() {
     html += segment(
       "dictmode",
       [
-        ["inline", "Свои пары"],
-        ["file", "Из файла"],
+        ["inline", uiText("Свои пары")],
+        ["file", uiText("Из файла")],
       ],
       p.fromRef ? "file" : "inline",
     );
@@ -109,18 +109,18 @@ function valuesForm() {
     html += referenceForm();
     if (ref)
       html += pair(
-        field("Было", colPick("dictRight:0", rule.rightColumns[0], ref)),
-        field("Стало", colPick("dictRight:1", rule.rightColumns[1], ref)),
+        field(uiText("Было"), colPick("dictRight:0", rule.rightColumns[0], ref)),
+        field(uiText("Стало"), colPick("dictRight:1", rule.rightColumns[1], ref)),
       );
   } else {
     const key = example ? "examples" : "mapping";
     const pairs = rule[key];
-    if (!example) html += flagInput("common", "Одно значение для всех вариантов");
+    if (!example) html += flagInput("common", uiText("Одно значение для всех вариантов"));
     if (!example && p.common)
       html +=
-        fieldInput("Заменить на", "target", "Общее написание") +
-        (p.target === "" ? '<p class="alert">Пустое значение очистит выбранные ячейки.</p>' : "");
-    html += `<div class="head"><h3>${example ? "Примеры" : "Значения"}</h3>${btn("values", "Взять из таблицы", "list", "link")}</div>`;
+        fieldInput(uiText("Заменить на"), "target", uiText("Общее написание")) +
+        (p.target === "" ? `<p class="alert">${uiText("Пустое значение очистит выбранные ячейки.")}</p>` : "");
+    html += `<div class="head"><h3>${example ? uiText("Примеры") : uiText("Значения")}</h3>${btn("values", uiText("Взять из таблицы"), "list", "link")}</div>`;
     if (!example && p.common) {
       html +=
         '<div class="taglist">' +
@@ -130,7 +130,7 @@ function valuesForm() {
               '<button class="toned" data-act="dropPair:' +
               i +
               '"><span class="ellipsis">' +
-              esc(v || "(пусто)") +
+              esc(v || uiText("(пусто)")) +
               "</span>" +
               icon("close") +
               "</button>",
@@ -139,11 +139,11 @@ function valuesForm() {
         "</div>";
     } else
       html +=
-        `<div class="stack">${pairs.map(([a, b], i) => `<div class="dictrow">${input(key + ":" + i + ":0", a, "Было")}${icon("arrow")}${input(key + ":" + i + ":1", b, "Стало")}${mini("dropPair:" + i, "close", "Убрать пару")}</div>`).join("")}</div>` +
-        btn("addPair", example ? "Добавить пример" : "Добавить пару", "plus", "ghost");
+        `<div class="stack">${pairs.map(([a, b], i) => `<div class="dictrow">${input(key + ":" + i + ":0", a, uiText("Было"))}${icon("arrow")}${input(key + ":" + i + ":1", b, uiText("Стало"))}${mini("dropPair:" + i, "close", uiText("Убрать пару"))}</div>`).join("")}</div>` +
+        btn("addPair", example ? uiText("Добавить пример") : uiText("Добавить пару"), "plus", "ghost");
   }
   if (!example)
-    html += flagInput("ignoreCase", "Не учитывать регистр") + flagInput("ignoreSpace", "Не учитывать пробелы");
+    html += flagInput("ignoreCase", uiText("Не учитывать регистр")) + flagInput("ignoreSpace", uiText("Не учитывать пробелы"));
   return html;
 }
 function ruleForm() {
@@ -152,138 +152,138 @@ function ruleForm() {
   let html = "";
   if (o === "output") {
     return (
-      setting("Кодировка", "style", [
-        ["keep", "Сохранить исходную"],
+      setting(uiText("Кодировка"), "style", [
+        ["keep", uiText("Сохранить исходную")],
         ["utf8", "UTF-8"],
-        ["bom", "UTF-8 с BOM"],
+        ["bom", uiText("UTF-8 с BOM")],
         ["1251", "Windows-1251"],
         ["utf16", "UTF-16 LE"],
       ]) +
-      setting("Разделитель", "value", [
-        ["keep", "Исходный"],
-        [",", "Запятая"],
-        [";", "Точка с запятой"],
-        ["tab", "Табуляция"],
-        ["|", "Вертикальная черта"],
+      setting(uiText("Разделитель"), "value", [
+        ["keep", uiText("Исходный")],
+        [",", uiText("Запятая")],
+        [";", uiText("Точка с запятой")],
+        ["tab", uiText("Табуляция")],
+        ["|", uiText("Вертикальная черта")],
       ]) +
-      setting("Концы строк", "extra", [
-        ["keep", "Исходные"],
+      setting(uiText("Концы строк"), "extra", [
+        ["keep", uiText("Исходные")],
         ["lf", "LF"],
         ["crlf", "CRLF"],
       ]) +
-      flagInput("quotes", "Заключать сложные поля в кавычки")
+      flagInput("quotes", uiText("Заключать сложные поля в кавычки"))
     );
   }
   if (o === "dedup") {
-    html += multiCol("keys", rule.keys, "Ключевые столбцы");
-    html += setting("Какую строку оставить", "style", [
-      ["first", "Первую"],
-      ["last", "Последнюю"],
-      ["complete", "Самую заполненную"],
-      ["latest", "Последнюю по дате"],
+    html += multiCol("keys", rule.keys, uiText("Ключевые столбцы"));
+    html += setting(uiText("Какую строку оставить"), "style", [
+      ["first", uiText("Первую")],
+      ["last", uiText("Последнюю")],
+      ["complete", uiText("Самую заполненную")],
+      ["latest", uiText("Последнюю по дате")],
     ]);
-    if (p.style === "latest") html += field("Столбец с датой", colPick("dateOrder", rule.order));
-    if (rule.preferred?.length) html += btn("autoKeep", "Снять ручной выбор", "reset", "link");
+    if (p.style === "latest") html += field(uiText("Столбец с датой"), colPick("dateOrder", rule.order));
+    if (rule.preferred?.length) html += btn("autoKeep", uiText("Снять ручной выбор"), "reset", "link");
     html +=
-      flagInput("ignoreCase", "Не учитывать регистр") +
-      flagInput("ignoreSpace", "Не учитывать пробелы") +
-      flagInput("includeBlank", "Сравнивать пустые ключи");
-    html += flagInput("merge", "Дополнить из остальных строк");
+      flagInput("ignoreCase", uiText("Не учитывать регистр")) +
+      flagInput("ignoreSpace", uiText("Не учитывать пробелы")) +
+      flagInput("includeBlank", uiText("Сравнивать пустые ключи"));
+    html += flagInput("merge", uiText("Дополнить из остальных строк"));
     if (p.merge)
       html +=
-        flagInput("combine", "Соединять разные значения") +
-        (p.combine ? fieldInput("Разделитель", "extra", " / ") : "");
+        flagInput("combine", uiText("Соединять разные значения")) +
+        (p.combine ? fieldInput(uiText("Разделитель"), "extra", " / ") : "");
     return html;
   }
   if (o === "validate")
-    html += setting("Что проверить", "style", [
-      ["structure", "Число полей и кавычки"],
-      ["empty", "Пустые поля"],
-      ["date", "Даты"],
-      ["time", "Повторы и разрывы времени"],
-      ["number", "Числа"],
-      ["email", "Адреса e-mail"],
-      ["regex", "Соответствие RegExp"],
+    html += setting(uiText("Что проверить"), "style", [
+      ["structure", uiText("Число полей и кавычки")],
+      ["empty", uiText("Пустые поля")],
+      ["date", uiText("Даты")],
+      ["time", uiText("Повторы и разрывы времени")],
+      ["number", uiText("Числа")],
+      ["email", uiText("Адреса e-mail")],
+      ["regex", uiText("Соответствие RegExp")],
     ]);
   if (!noCol.includes(o) && !(o === "validate" && p.style === "structure") && !(computed.includes(o) && adding)) {
     const many = !oneCol.includes(o) && !computed.includes(o) && p.style !== "time";
-    html += multiCol("columns", rule.columns, many ? "Столбцы" : "Столбец", many);
+    html += multiCol("columns", rule.columns, many ? uiText("Столбцы") : uiText("Столбец"), many);
   }
   if (o === "dict" || o === "example") html += valuesForm();
   if (o === "set" || o === "fill")
     html += field(
-      "Значение",
-      `<textarea data-key="param:value" placeholder="${o === "set" ? "Пусто — очистить ячейки" : "Новый текст"}" spellcheck="false">${esc(p.value)}</textarea>`,
+      uiText("Значение"),
+      `<textarea data-key="param:value" placeholder="${o === "set" ? uiText("Пусто — очистить ячейки") : uiText("Новый текст")}" spellcheck="false">${esc(p.value)}</textarea>`,
     );
   if (o === "substitute") {
     html +=
-      fieldInput("Найти", "value", "Текст или выражение") +
-      fieldInput("Заменить на", "extra", "Оставьте пустым для удаления");
+      fieldInput(uiText("Найти"), "value", uiText("Текст или выражение")) +
+      fieldInput(uiText("Заменить на"), "extra", uiText("Оставьте пустым для удаления"));
     html +=
-      flagInput("ignoreCase", "Не учитывать регистр") +
-      flagInput("whole", "Ячейка целиком") +
-      flagInput("regex", "Регулярное выражение");
+      flagInput("ignoreCase", uiText("Не учитывать регистр")) +
+      flagInput("whole", uiText("Ячейка целиком")) +
+      flagInput("regex", uiText("Регулярное выражение"));
   }
-  if (o === "phone") html += fieldInput("Код страны", "country", "Авто");
-  if (o === "prefix") html += pair(fieldInput("В начале", "value"), fieldInput("В конце", "extra"));
+  if (o === "phone") html += fieldInput(uiText("Код страны"), "country", uiText("Авто"));
+  if (o === "prefix") html += pair(fieldInput(uiText("В начале"), "value"), fieldInput(uiText("В конце"), "extra"));
   if (o === "between")
-    html += pair(fieldInput("После", "value", "Например, ["), fieldInput("До", "extra", "Например, ]"));
+    html += pair(fieldInput(uiText("После"), "value", uiText("Например, [")), fieldInput(uiText("До"), "extra", uiText("Например, ]")));
   if (o === "split")
     html +=
-      setting("Разделять", "style", [
-        ["words", "По словам"],
-        ["separator", "По разделителю"],
+      setting(uiText("Разделять"), "style", [
+        ["words", uiText("По словам")],
+        ["separator", uiText("По разделителю")],
       ]) +
-      (p.style === "words" ? "" : fieldInput("Разделитель", "value", "Например, ; или \\t")) +
-      fieldInput("Названия новых столбцов", "new", "Часть");
+      (p.style === "words" ? "" : fieldInput(uiText("Разделитель"), "value", uiText("Например, ; или \\t"))) +
+      fieldInput(uiText("Названия новых столбцов"), "new", uiText("Часть"));
   if (o === "formula" || o === "template") {
-    html += `<div class="field"><div class="head"><h3>${o === "formula" ? "Формула" : "Шаблон"}</h3>${btn("insertRef", "Столбец", "plus", "link")}</div><textarea class="mono" data-key="param:value" spellcheck="false" id="expression">${esc(p.value)}</textarea></div>`;
+    html += `<div class="field"><div class="head"><h3>${o === "formula" ? uiText("Формула") : uiText("Шаблон")}</h3>${btn("insertRef", uiText("Столбец"), "plus", "link")}</div><textarea class="mono" data-key="param:value" spellcheck="false" id="expression">${esc(p.value)}</textarea></div>`;
   }
   if (o === "sequence")
     html +=
-      pair(fieldInput("Начать с", "value", "1"), fieldInput("Шаг", "increment", "1")) +
-      fieldInput("Префикс", "extra", "Например, SKU-");
+      pair(fieldInput(uiText("Начать с"), "value", "1"), fieldInput(uiText("Шаг"), "increment", "1")) +
+      fieldInput(uiText("Префикс"), "extra", uiText("Например, SKU-"));
   if (["percent", "add", "subtract", "multiply", "divide", "shift"].includes(o)) {
     const label = {
-      percent: "Изменение, %",
-      add: "Прибавить",
-      subtract: "Вычесть",
-      multiply: "Множитель",
-      divide: "Делитель",
-      shift: "Смещение, с",
+      percent: uiText("Изменение, %"),
+      add: uiText("Прибавить"),
+      subtract: uiText("Вычесть"),
+      multiply: uiText("Множитель"),
+      divide: uiText("Делитель"),
+      shift: uiText("Смещение, с"),
     }[o];
-    html += fieldInput(label, "value", o === "percent" ? "Например, −12,5" : "Число", 'inputmode="decimal"');
+    html += fieldInput(label, "value", o === "percent" ? uiText("Например, −12,5") : uiText("Число"), 'inputmode="decimal"');
   }
   if (o === "date")
-    html += setting("Новый формат", "style", [
+    html += setting(uiText("Новый формат"), "style", [
       ["iso", "2026-12-31"],
       ["dmy", "31.12.2026"],
       ["us", "12/31/2026"],
-      ["iso-time", "Дата и время"],
-      ["epoch", "Unix · секунды"],
-      ["millis", "Unix · миллисекунды"],
+      ["iso-time", uiText("Дата и время")],
+      ["epoch", uiText("Unix · секунды")],
+      ["millis", uiText("Unix · миллисекунды")],
     ]);
   if (o === "date" || o === "shift" || (o === "validate" && p.style === "date"))
-    html += flagInput("monthFirst", "Во входных датах месяц перед днём");
-  if (o === "unit") html += field("Из каких единиц и в какие", optionButton("units", units, p.style, "Единицы"));
+    html += flagInput("monthFirst", uiText("Во входных датах месяц перед днём"));
+  if (o === "unit") html += field(uiText("Из каких единиц и в какие"), optionButton("units", units, p.style, uiText("Единицы")));
   if (o === "decimal")
     html +=
-      setting("Дробная часть", "decimal", [
-        ["dot", "Через точку"],
-        ["comma", "Через запятую"],
+      setting(uiText("Дробная часть"), "decimal", [
+        ["dot", uiText("Через точку")],
+        ["comma", uiText("Через запятую")],
       ]) +
-      setting("Разряды", "style", [
-        ["plain", "Без разделителя тысяч"],
-        ["thousands", "Убрать разделитель тысяч"],
+      setting(uiText("Разряды"), "style", [
+        ["plain", uiText("Без разделителя тысяч")],
+        ["thousands", uiText("Убрать разделитель тысяч")],
       ]);
   if (mathOps.includes(o)) {
     html += pair(digitsField(), decimals());
-    const step = fieldInput("Округлять до кратного", "step", "Например, 0,05 или 10");
+    const step = fieldInput(uiText("Округлять до кратного"), "step", uiText("Например, 0,05 или 10"));
     if (o === "round") html += step;
     const advanced =
       (o === "percent" ? step : "") +
-      flagInput("fixed", "Дополнять нулями") +
-      flagInput("nonnegative", "Пропустить отрицательный результат");
+      flagInput("fixed", uiText("Дополнять нулями")) +
+      flagInput("nonnegative", uiText("Пропустить отрицательный результат"));
     const open =
       p.fixed || p.nonnegative || (o === "percent" && p.step) || $("#numberOptions[open]")?.dataset.op === o;
     html +=
@@ -291,35 +291,35 @@ function ruleForm() {
       esc(o) +
       '"' +
       (open ? " open" : "") +
-      '><summary>Дополнительно</summary><div class="stack">' +
+      `><summary>${uiText("Дополнительно")}</summary><div class="stack">` +
       advanced +
       "</div></details>";
   }
   if (o === "validate" && p.style === "time")
-    html += fieldInput("Порог разрыва, с", "value", "0 — не проверять разрывы");
+    html += fieldInput(uiText("Порог разрыва, с"), "value", uiText("0 — не проверять разрывы"));
   if (o === "validate" && p.style === "regex")
     html +=
-      fieldInput("Шаблон для всей ячейки", "value", "Например, [A-Z]{2}-[0-9]+") +
-      flagInput("ignoreCase", "Не учитывать регистр");
+      fieldInput(uiText("Шаблон для всей ячейки"), "value", uiText("Например, [A-Z]{2}-[0-9]+")) +
+      flagInput("ignoreCase", uiText("Не учитывать регистр"));
   if (o === "interpolate") {
-    html += field("Ось интерполяции", colPick("axis", rule.keys[0], doc, "По номерам строк"));
-    html += fieldInput("Максимум пустых строк подряд", "limit", "0 — без ограничения") + digitsField();
+    html += field(uiText("Ось интерполяции"), colPick("axis", rule.keys[0], doc, uiText("По номерам строк")));
+    html += fieldInput(uiText("Максимум пустых строк подряд"), "limit", uiText("0 — без ограничения")) + digitsField();
   }
   if (o === "spikes") {
     html +=
-      fieldInput("Порог отклонения", "value", "Число") +
-      setting("Что сделать", "style", [
-        ["report", "Только отметить"],
-        ["replace", "Заменить средним соседей"],
+      fieldInput(uiText("Порог отклонения"), "value", uiText("Число")) +
+      setting(uiText("Что сделать"), "style", [
+        ["report", uiText("Только отметить")],
+        ["replace", uiText("Заменить средним соседей")],
       ]);
     if (p.style === "replace") html += digitsField();
   }
   if (canAdd.includes(o) && (o !== "spikes" || p.style === "replace")) {
     const multiple = rule.columns.length > 1;
-    html += flagInput("newColumn", multiple ? "Записать в новые столбцы" : "Записать в новый столбец");
+    html += flagInput("newColumn", multiple ? uiText("Записать в новые столбцы") : uiText("Записать в новый столбец"));
     if (adding) {
-      html += fieldInput(multiple ? "Начало заголовков" : "Заголовок", "new", "Название нового столбца");
-      if (multiple) html += note("Для каждого выбранного столбца справа появится отдельный результат.");
+      html += fieldInput(multiple ? uiText("Начало заголовков") : uiText("Заголовок"), "new", uiText("Название нового столбца"));
+      if (multiple) html += note(uiText("Для каждого выбранного столбца справа появится отдельный результат."));
     }
   }
   if (
@@ -327,13 +327,13 @@ function ruleForm() {
     ["date", "decimal", "prefix", "between", "domain", "shift", "example"].includes(o) ||
     (o === "validate" && !["empty", "structure"].includes(p.style))
   )
-    html += flagInput("skipEmpty", "Пропускать пустые ячейки");
+    html += flagInput("skipEmpty", uiText("Пропускать пустые ячейки"));
   return html;
 }
 function referenceForm() {
-  let html = btn("reference", ref ? "Выбрать другой файл" : "Открыть второй CSV…", "folder", "toned");
+  let html = btn("reference", ref ? uiText("Выбрать другой файл") : uiText("Открыть второй CSV…"), "folder", "toned");
   if (ref)
-    html += `<div class="stack"><b class="ellipsis" title="${esc(ref.name)}">${esc(ref.name)}</b><small>${fmt(ref.height)} строк · ${fmt(ref.width)} столбцов</small>${check("refHeader", "Первая строка — заголовок", ref.header)}</div>`;
+    html += `<div class="stack"><b class="ellipsis" title="${esc(ref.name)}">${esc(ref.name)}</b><small>${fmt(ref.height)} ${uiText("строк ·")} ${fmt(ref.width)} ${uiText("столбцов")}</small>${check("refHeader", uiText("Первая строка — заголовок"), ref.header)}</div>`;
   return html;
 }
 function autoMatch(r) {
@@ -371,7 +371,7 @@ function autoMatch(r) {
 function mappingPair(key, i) {
   const k = key === "keys" ? "rightKeys" : "rightColumns";
   const canRemove = key === "columns" || i > 0;
-  return `<div class="dictrow">${colPick("join:" + k + ":" + i, rule[k][i], ref)}${icon("arrow")}${colPick("join:" + key + ":" + i, rule[key][i], doc, "+ Новый")}${canRemove ? mini("dropJoin:" + key + ":" + i, "close", "Удалить пару") : ""}</div>`;
+  return `<div class="dictrow">${colPick("join:" + k + ":" + i, rule[k][i], ref)}${icon("arrow")}${colPick("join:" + key + ":" + i, rule[key][i], doc, uiText("+ Новый"))}${canRemove ? mini("dropJoin:" + key + ":" + i, "close", uiText("Удалить пару")) : ""}</div>`;
 }
 function filesForm() {
   const o = rule.op,
@@ -381,7 +381,7 @@ function filesForm() {
     return (
       html +
       section(
-        flagInput("origin", "Добавить имя исходного файла") + btn("merge", "Выбрать файлы…", "plus", "toned"),
+        flagInput("origin", uiText("Добавить имя исходного файла")) + btn("merge", uiText("Выбрать файлы…"), "plus", "toned"),
       )
     );
   if (o === "splitFiles")
@@ -391,43 +391,43 @@ function filesForm() {
         segment(
           "splitBy",
           [
-            ["rows", "По строкам"],
-            ["column", "По значению"],
+            ["rows", uiText("По строкам")],
+            ["column", uiText("По значению")],
           ],
           p.style,
         ) +
           (p.style === "rows"
-            ? fieldInput("Строк в каждой части", "value", "10000")
+            ? fieldInput(uiText("Строк в каждой части"), "value", "10000")
             : colPick("columns:columns", rule.columns[0])) +
-          note("Все части сохранятся в отдельной новой папке."),
+          note(uiText("Все части сохранятся в отдельной новой папке.")),
       )
     );
   html += section(referenceForm());
   if (!ref) return html;
   const sync = o === "sync";
   html += section(
-    `<h2>${sync ? "Время и ключи" : "Сопоставить ключи"}</h2><small>Из второго файла → в текущий</small>` +
+    `<h2>${sync ? uiText("Время и ключи") : uiText("Сопоставить ключи")}</h2><small>${uiText("Из второго файла → в текущий")}</small>` +
       rule.keys.map((c, i) => mappingPair("keys", i)).join("") +
-      btn("addJoin:keys", "Ещё ключ", "plus", "link") +
+      btn("addJoin:keys", uiText("Ещё ключ"), "plus", "link") +
       (sync
-        ? pair(fieldInput("Допуск, мс", "tolerance", "250"), fieldInput("Сдвиг второго, с", "offset", "0"))
-        : flagInput("ignoreCase", "Не учитывать регистр") + flagInput("ignoreSpace", "Не учитывать пробелы")),
+        ? pair(fieldInput(uiText("Допуск, мс"), "tolerance", "250"), fieldInput(uiText("Сдвиг второго, с"), "offset", "0"))
+        : flagInput("ignoreCase", uiText("Не учитывать регистр")) + flagInput("ignoreSpace", uiText("Не учитывать пробелы"))),
   );
   html += section(
-    `<div class="spread"><h2>Обновить поля</h2>${btn("match", "По заголовкам", "swap", "link")}</div>` +
+    `<div class="spread"><h2>${uiText("Обновить поля")}</h2>${btn("match", uiText("По заголовкам"), "swap", "link")}</div>` +
       (rule.columns.length
         ? rule.columns.map((c, i) => mappingPair("columns", i)).join("")
-        : note("Без полей обновления сравниваются только ключи.")) +
-      btn("addJoin:columns", "Добавить поле", "plus", "link") +
+        : note(uiText("Без полей обновления сравниваются только ключи."))) +
+      btn("addJoin:columns", uiText("Добавить поле"), "plus", "link") +
       (sync
         ? ""
-        : setting("Повтор ключа во втором файле", "conflicts", [
-            ["skip", "Отметить конфликт"],
-            ["first", "Взять первую строку"],
-            ["last", "Взять последнюю строку"],
+        : setting(uiText("Повтор ключа во втором файле"), "conflicts", [
+            ["skip", uiText("Отметить конфликт")],
+            ["first", uiText("Взять первую строку")],
+            ["last", uiText("Взять последнюю строку")],
           ])) +
-      flagInput("onlyBlank", "Заполнять только пустые") +
-      flagInput("skipEmpty", "Не переносить пустые значения"),
+      flagInput("onlyBlank", uiText("Заполнять только пустые")) +
+      flagInput("skipEmpty", uiText("Не переносить пустые значения")),
   );
   return html + scopeForm();
 }
@@ -437,68 +437,68 @@ function graphForm() {
     segment(
       "op",
       [
-        ["chart", "График"],
-        ["map", "Маршрут"],
+        ["chart", uiText("График")],
+        ["map", uiText("Маршрут")],
       ],
       rule.op,
     ),
   );
   html += section(
     gps
-      ? field("Широта", colPick("columns:columns", rule.columns[0])) +
-          field("Долгота", colPick("axis", rule.keys[0])) +
-          note("Координаты в десятичных градусах. Маршрут и географическая подложка обрабатываются на этом Mac.")
-      : multiCol("columns", rule.columns, "Показатели · до 6") +
-          field("Горизонтальная ось", colPick("axis", rule.keys[0], doc, "Номер строки")) +
-          flagInput("normalize", "Общая шкала от 0 до 100%") +
+      ? field(uiText("Широта"), colPick("columns:columns", rule.columns[0])) +
+          field(uiText("Долгота"), colPick("axis", rule.keys[0])) +
+          note(uiText("Координаты в десятичных градусах. Маршрут и географическая подложка обрабатываются на этом Mac."))
+      : multiCol("columns", rule.columns, uiText("Показатели · до 6")) +
+          field(uiText("Горизонтальная ось"), colPick("axis", rule.keys[0], doc, uiText("Номер строки"))) +
+          flagInput("normalize", uiText("Общая шкала от 0 до 100%")) +
           note(
-            "При общей шкале каждая линия показана от своего минимума до максимума. При наведении видны исходные значения.",
+            uiText("При общей шкале каждая линия показана от своего минимума до максимума. При наведении видны исходные значения."),
           ),
   );
   html += scopeForm();
   if (!gps)
     html += section(
-      "<h3>Обработка ряда</h3>" +
-        btn("tool:interpolate", "Заполнить пропуски", "chart", "ghost") +
-        btn("tool:spikes", "Найти скачки", "audit", "ghost") +
-        btn("tool:sync", "Совместить журналы", "clock", "ghost"),
+      `<h3>${uiText("Обработка ряда")}</h3>` +
+        btn("tool:interpolate", uiText("Заполнить пропуски"), "chart", "ghost") +
+        btn("tool:spikes", uiText("Найти скачки"), "audit", "ghost") +
+        btn("tool:sync", uiText("Совместить журналы"), "clock", "ghost"),
     );
   return html;
 }
 function recipeForm() {
   let html = section(
-    `<div class="head"><h2>${esc(savedName || "Шаги рецепта")}</h2>${btn("load", "Открыть", "folder", "link")}</div>` +
+    `<div class="head"><h2>${esc(savedName || uiText("Шаги рецепта"))}</h2>${btn("load", uiText("Открыть"), "folder", "link")}</div>` +
       (steps.length
         ? steps
             .map(
               (
                 s,
                 i,
-              ) => `<div class="step"><button data-act="editStep:${i}" title="Изменить шаг"><b class="num">${i + 1}</b><span>${esc(s.name)}</span></button>
-      ${mini("up:" + i, "up", "Поднять", i === 0 ? "disabled" : "")}${mini("down:" + i, "down", "Опустить", i === steps.length - 1 ? "disabled" : "")}${mini("dropStep:" + i, "close", "Удалить шаг")}</div>`,
+              ) => `<div class="step"><button data-act="editStep:${i}" title="${uiText("Изменить шаг")}"><b class="num">${i + 1}</b><span>${esc(s.name)}</span></button>
+      ${mini("up:" + i, "up", uiText("Поднять"), i === 0 ? "disabled" : "")}${mini("down:" + i, "down", uiText("Опустить"), i === steps.length - 1 ? "disabled" : "")}${mini("dropStep:" + i, "close", uiText("Удалить шаг"))}</div>`,
             )
             .join("")
-        : note("Настройте действие в «Правке» и нажмите «В рецепт» или выберите первый шаг здесь.")) +
-      btn("newStep", "Добавить шаг", "plus", "toned") +
-      btn("outputStep", "Формат сохранения", "export", "ghost"),
+        : note(uiText("Настройте действие в «Правке» и нажмите «В рецепт» или выберите первый шаг здесь."))) +
+      btn("newStep", uiText("Добавить шаг"), "plus", "toned") +
+      btn("outputStep", uiText("Формат сохранения"), "export", "ghost"),
   );
   if (steps.some((s) => s.rule.op === "compare" || s.rule.op === "sync" || s.rule.params?.fromRef)) {
     html += section(
-      "<h2>Файл для сверки</h2>" +
+      `<h2>${uiText("Файл для сверки")}</h2>` +
         referenceForm() +
-        note("Все шаги сверки используют один выбранный файл. Его путь не записывается в рецепт."),
+        note(uiText("Все шаги сверки используют один выбранный файл. Его путь не записывается в рецепт.")),
     );
   }
   const off = steps.length ? "" : "disabled";
   html += section(
-    pair(btn("saveSteps", "Сохранить", "save", "", off), btn("saveRecipe", "В JSON", "export", "", off)) +
-      btn("loadRecipe", "Открыть рецепт из JSON…", "folder", "ghost") +
-      btn("newRecipe", "Новый рецепт", "plus", "ghost", off),
+    pair(btn("saveSteps", uiText("Сохранить"), "save", "", off), btn("saveRecipe", uiText("В JSON"), "export", "", off)) +
+      btn("loadRecipe", uiText("Открыть рецепт из JSON…"), "folder", "ghost") +
+      btn("newRecipe", uiText("Новый рецепт"), "plus", "ghost", off),
   );
   html += section(
-    "<h2>Обработка папки</h2>" +
-      note("Рецепт применяется ко всем строкам каждого файла с учётом условий шагов. Сначала проверьте отчёт.") +
-      btn("batch", "Проверить папку…", "folder", "", off),
+    `<h2>${uiText("Обработка папки")}</h2>` +
+      note(uiText("Рецепт применяется ко всем строкам каждого файла с учётом условий шагов. Сначала проверьте отчёт.")) +
+      btn("batch", uiText("Проверить папку…"), "folder", "", off),
   );
   return html;
 }
@@ -510,7 +510,7 @@ function renderControls(reset = false) {
   else if (tab === "chart") html = graphForm();
   else if (tab === "recipe") html = recipeForm();
   else {
-    let labels = `<div class="head"><h2>${editingStep >= 0 ? "Шаг " + (editingStep + 1) : "Действие"}</h2>${editingStep >= 0 ? btn("stopStep", "К рецепту", "back", "link") : ""}</div>`;
+    let labels = `<div class="head"><h2>${editingStep >= 0 ? uiText("Шаг ") + (editingStep + 1) : uiText("Действие")}</h2>${editingStep >= 0 ? btn("stopStep", uiText("К рецепту"), "back", "link") : ""}</div>`;
     html = section(labels + opButton() + (ops[o].hint ? note(ops[o].hint) : ""));
     const form = ruleForm();
     if (!isWhole(o)) html += scopeForm();
@@ -526,9 +526,9 @@ function renderControls(reset = false) {
   });
   const saveable = (tab === "edit" && o !== "filter") || (["compare", "sync"].includes(o) && ref);
   $("#sideActions").innerHTML = saveable
-    ? btn("toRecipe", editingStep >= 0 ? "Сохранить шаг" : "В рецепт", editingStep >= 0 ? "save" : "plus", "link")
+    ? btn("toRecipe", editingStep >= 0 ? uiText("Сохранить шаг") : uiText("В рецепт"), editingStep >= 0 ? "save" : "plus", "link")
     : tab === "edit" && rule.conditions.length
-      ? btn("saveFilter", "Сохранить условия", "save", "link")
+      ? btn("saveFilter", uiText("Сохранить условия"), "save", "link")
       : "";
 }
 
@@ -538,7 +538,7 @@ function changeField(el, redraw) {
   if (kind === "param") {
     if (key === "newColumn") {
       adding = value;
-      if (value) rule.params.new = "Результат";
+      if (value) rule.params.new = uiText("Результат");
       else delete rule.params.new;
       if (!rule.columns.length) rule.columns = [doc.selection.col];
     } else if (key === "style" && rule.op === "validate") {
@@ -579,7 +579,7 @@ function changeField(el, redraw) {
 function packedRule() {
   const r = clone(rule),
     o = r.op;
-  if (adding && !r.params.new?.trim()) throw new Error("Укажите заголовок нового столбца.");
+  if (adding && !r.params.new?.trim()) throw new Error(uiText("Укажите заголовок нового столбца."));
   if (adding && computed.includes(o)) r.columns = [];
   if (o === "dedup" && r.params.style !== "latest") delete r.order;
   if (o === "dict") {
@@ -588,13 +588,13 @@ function packedRule() {
       : r.params.common
         ? r.mapping.map(([a]) => [a, r.params.target ?? ""])
         : r.mapping.filter(([before, after]) => before || after);
-    if (!r.params.fromRef && !r.mapping.length) throw new Error("Укажите хотя бы одну пару замен.");
+    if (!r.params.fromRef && !r.mapping.length) throw new Error(uiText("Укажите хотя бы одну пару замен."));
   }
   if (o === "example") r.examples = r.examples.filter((pair) => pair[0] || pair[1]);
   if (o === "validate" && r.params.style === "structure") r.columns = [];
   if (o === "validate" && r.params.style === "empty") r.params.skipEmpty = false;
   if (["removeRows", "keepRows"].includes(o) && !r.conditions.length)
-    throw new Error("Сначала задайте условие для строк.");
+    throw new Error(uiText("Сначала задайте условие для строк."));
   const numberKeys = ["value", "precision", "step", "increment", "limit", "offset", "tolerance"];
   if ([...mathOps, "shift", "sequence", "spikes", "interpolate", "sync"].includes(o) && o !== "formula") {
     for (const k of numberKeys)
@@ -620,20 +620,20 @@ function makeStep(withRule = packedRule()) {
   };
 }
 function loadStep(step) {
-  if (!step || !ops[step.rule?.op]) throw new Error("Неизвестный шаг рецепта.");
+  if (!step || !ops[step.rule?.op]) throw new Error(uiText("Неизвестный шаг рецепта."));
   if (step.header !== doc.header)
-    throw new Error("Для этого шага нужен такой же режим заголовков, как в исходном файле.");
+    throw new Error(uiText("Для этого шага нужен такой же режим заголовков, как в исходном файле."));
   const r = clone(step.rule);
   const links = new Map(step.bindings || []);
   const remap = (id) => {
     if (id === -1) return id;
     const title = links.get(id);
     if (!title) {
-      if (!col(id)) throw new Error("Не найден столбец.");
+      if (!col(id)) throw new Error(uiText("Не найден столбец."));
       return id;
     }
     const candidates = doc.columns.filter((c) => fold(c.title) === fold(title));
-    if (candidates.length !== 1) throw new Error("Не удалось однозначно определить столбец «" + title + "».");
+    if (candidates.length !== 1) throw new Error(uiText("Не удалось однозначно определить столбец «") + title + uiText("»."));
     return candidates[0].id;
   };
   r.columns = r.columns.map(remap);
@@ -646,15 +646,15 @@ function loadStep(step) {
   for (const c of r.conditions) c.col = remap(c.col);
   if (["compare", "sync"].includes(r.op) || r.params.fromRef) {
     if (!ref || !!step.referenceHeader !== ref.header)
-      throw new Error("Укажите общий второй файл и проверьте наличие заголовков.");
+      throw new Error(uiText("Укажите общий второй файл и проверьте наличие заголовков."));
     const links = new Map(step.refBindings || []);
     const mapped = (id) => {
       if (!links.get(id)) {
-        if (!col(id, ref)) throw new Error("Проверьте поля второго файла.");
+        if (!col(id, ref)) throw new Error(uiText("Проверьте поля второго файла."));
         return id;
       }
       const matches = ref.columns.filter((c) => fold(c.title) === fold(links.get(id)));
-      if (matches.length !== 1) throw new Error("Проверьте поле «" + links.get(id) + "» во втором файле.");
+      if (matches.length !== 1) throw new Error(uiText("Проверьте поле «") + links.get(id) + uiText("» во втором файле."));
       return matches[0].id;
     };
     r.rightColumns = r.rightColumns.map(mapped);
@@ -663,7 +663,7 @@ function loadStep(step) {
   return r;
 }
 async function openRef(cmd = "reference", args = {}) {
-  const file = await request(cmd, args, "Открываем файл…");
+  const file = await request(cmd, args, uiText("Открываем файл…"));
   if (!file) {
     renderControls();
     return;
@@ -673,13 +673,13 @@ async function openRef(cmd = "reference", args = {}) {
   update(true);
 }
 function saveFilter() {
-  if (!rule.conditions.length) throw new Error("Добавьте хотя бы одно условие.");
+  if (!rule.conditions.length) throw new Error(uiText("Добавьте хотя бы одно условие."));
   const tmp = newRule("filter", []);
   tmp.conditions = clone(rule.conditions);
   tmp.any = rule.any;
   const step = makeStep(tmp);
   nameDialog(
-    "Сохранить условия",
+    uiText("Сохранить условия"),
     colTitle(tmp.conditions[0].col) + " · " + tmp.conditions.length,
     async (name) => {
       library.filters.unshift({ ...step, name });
@@ -691,16 +691,16 @@ function saveFilter() {
 function libraryList(kind) {
   const filters = kind === "filters",
     source = library[kind];
-  if (!source.length) throw new Error("Сохранённых рецептов пока нет. Можно открыть файл JSON.");
+  if (!source.length) throw new Error(uiText("Сохранённых рецептов пока нет. Можно открыть файл JSON."));
   const body = source
     .map(
       (s, i) =>
-        `<div class="row"><button class="grow picker" data-act="load:${i}"><span class="ellipsis">${esc(s.name)}</span><small>${filters ? s.rule.conditions.length : s.steps.length}</small></button>${mini("delete:" + i, "bin", "Удалить")}</div>`,
+        `<div class="row"><button class="grow picker" data-act="load:${i}"><span class="ellipsis">${esc(s.name)}</span><small>${filters ? s.rule.conditions.length : s.steps.length}</small></button>${mini("delete:" + i, "bin", uiText("Удалить"))}</div>`,
     )
     .join("");
   popup(
     null,
-    `<div class="content"><div class="head"><h2>${filters ? "Сохранённые условия" : "Рецепты на этом Mac"}</h2>${mini("close", "close", "Закрыть")}</div>${body}</div>`,
+    `<div class="content"><div class="head"><h2>${filters ? uiText("Сохранённые условия") : uiText("Рецепты на этом Mac")}</h2>${mini("close", "close", uiText("Закрыть"))}</div>${body}</div>`,
     390,
     476,
   );
@@ -710,9 +710,9 @@ function libraryList(kind) {
     dismissPop();
     if (act === "delete") {
       confirmDialog(
-        "Удалить «" + source[i].name + "»?",
-        "Исходные таблицы останутся нетронутыми.",
-        "Удалить",
+        uiText("Удалить «") + source[i].name + uiText("»?"),
+        uiText("Исходные таблицы останутся нетронутыми."),
+        uiText("Удалить"),
         async () => {
           source.splice(+i, 1);
           await persist();
@@ -732,7 +732,7 @@ function libraryList(kind) {
   });
 }
 function openRecipe(recipe) {
-  if (!Array.isArray(recipe?.steps) || !recipe.steps.length) throw new Error("Рецепт пуст.");
+  if (!Array.isArray(recipe?.steps) || !recipe.steps.length) throw new Error(uiText("Рецепт пуст."));
   if (
     recipe.steps.some(
       (s) =>
@@ -740,22 +740,22 @@ function openRecipe(recipe) {
         (!operations.some((o) => o.id === s.rule.op) && !["compare", "sync", "output"].includes(s.rule.op)),
     )
   )
-    throw new Error("Этот рецепт содержит неизвестную операцию.");
+    throw new Error(uiText("Этот рецепт содержит неизвестную операцию."));
   const take = () => {
-    savedName = String(recipe.name || "Рецепт");
+    savedName = String(recipe.name || uiText("Рецепт"));
     steps = clone(recipe.steps);
     editingStep = -1;
     invalidate();
     renderAll(true);
   };
-  if (steps.length) confirmDialog("Загрузить рецепт?", "Текущий набор шагов будет заменён.", "Загрузить", take);
+  if (steps.length) confirmDialog(uiText("Загрузить рецепт?"), uiText("Текущий набор шагов будет заменён."), uiText("Загрузить"), take);
   else take();
 }
 function toRecipe() {
-  if (rule.params.fromRef && !ref) throw new Error("Сначала выберите второй файл.");
-  if (rule.preferred?.length) throw new Error("Снимите ручной выбор. Номера отдельных строк зависят от файла.");
+  if (rule.params.fromRef && !ref) throw new Error(uiText("Сначала выберите второй файл."));
+  if (rule.preferred?.length) throw new Error(uiText("Снимите ручной выбор. Номера отдельных строк зависят от файла."));
   const step = makeStep();
-  if (steps.length >= 100 && editingStep < 0) throw new Error("В одном рецепте не больше 100 шагов.");
+  if (steps.length >= 100 && editingStep < 0) throw new Error(uiText("В одном рецепте не больше 100 шагов."));
   const commit = () => {
     if (editingStep >= 0) steps[editingStep] = step;
     else steps.push(step);
@@ -764,9 +764,9 @@ function toRecipe() {
   };
   if (!isWhole(step.rule.op) && scope !== "all")
     confirmDialog(
-      "Добавить действие в рецепт?",
-      "Рецепт запоминает условия. На другом файле он рассматривает все строки без текущего выделения и фильтра таблицы.",
-      "Добавить",
+      uiText("Добавить действие в рецепт?"),
+      uiText("Рецепт запоминает условия. На другом файле он рассматривает все строки без текущего выделения и фильтра таблицы."),
+      uiText("Добавить"),
       commit,
     );
   else commit();
@@ -775,11 +775,11 @@ function chooseValues(anchor) {
   const o = rule.op,
     key = o === "example" ? "examples" : "mapping",
     c = rule.columns[0];
-  return request("values", { scope, column: c, query: pickedValues }, "Считаем значения…").then((data) => {
+  return request("values", { scope, column: c, query: pickedValues }, uiText("Считаем значения…")).then((data) => {
     if (!data) return;
     const items = data.values
       .filter((e) => o !== "example" || e[0])
-      .map(([v, n]) => ({ id: v, label: v || "(пусто)", sub: fmt(n) }));
+      .map(([v, n]) => ({ id: v, label: v || uiText("(пусто)"), sub: fmt(n) }));
     const add = (values) => {
       const pairs = rule[key].filter(([a, b]) => a || b);
       for (const value of values) if (!pairs.some(([a]) => a === value)) pairs.push([value, ""]);
@@ -791,13 +791,13 @@ function chooseValues(anchor) {
       }
       update(true);
     };
-    picker(anchor, items, add, { many: true, label: "Найти среди значений", width: 360, max: 100 });
+    picker(anchor, items, add, { many: true, label: uiText("Найти среди значений"), width: 360, max: 100 });
     const search = $("#pop input");
     if (data.omitted || data.count > data.values.length || pickedValues) {
       search.value = pickedValues;
       $("#pop .search").insertAdjacentHTML(
         "beforeend",
-        `<div class="head"><small>В списке ${fmt(data.values.length)} из ${fmt(data.count)}</small>${btn("look", "Найти во всех", "", "link")}</div>`,
+        `<div class="head"><small>${uiText("В списке")} ${fmt(data.values.length)} ${uiText("из")} ${fmt(data.count)}</small>${btn("look", uiText("Найти во всех"), "", "link")}</div>`,
       );
       const old = popClick;
       popClick = (el) => {
@@ -832,7 +832,7 @@ function chooseOperation(anchor, forRecipe = false) {
         renderControls();
       } else switchOp(id, tab === "edit");
     },
-    { label: "Найти действие", selected: [rule.op], width: 343, search: items.length > 8 },
+    { label: uiText("Найти действие"), selected: [rule.op], width: 343, search: items.length > 8 },
   );
 }
 async function handleControl(el, act, arg, index) {
@@ -848,26 +848,26 @@ async function handleControl(el, act, arg, index) {
       label,
       group: isUnit
         ? j < 4
-          ? "Скорость"
+          ? uiText("Скорость")
           : j < 10
-            ? "Длина"
+            ? uiText("Длина")
             : j < 12
-              ? "Масса"
+              ? uiText("Масса")
               : j < 16
-                ? "Время"
-                : "Температура"
+                ? uiText("Время")
+                : uiText("Температура")
         : j < 8
-          ? "Значение"
+          ? uiText("Значение")
           : j < 13
-            ? "Сравнение чисел"
+            ? uiText("Сравнение чисел")
             : j < 17
-              ? "Тип данных"
+              ? uiText("Тип данных")
               : j < 19
-                ? "Дата"
-                : "Шаблон",
+                ? uiText("Дата")
+                : uiText("Шаблон"),
     }));
     const target = isUnit ? null : col(rule.conditions[i].col);
-    const preferred = target?.type === "number" ? "Сравнение чисел" : target?.type === "date" ? "Дата" : "";
+    const preferred = target?.type === "number" ? uiText("Сравнение чисел") : target?.type === "date" ? uiText("Дата") : "";
     if (preferred) items.sort((a, b) => Number(b.group === preferred) - Number(a.group === preferred));
     return picker(
       el,
@@ -878,7 +878,7 @@ async function handleControl(el, act, arg, index) {
         update(true);
         if (!isUnit) document.querySelector('[data-key="condition:' + i + ':value"]')?.select();
       },
-      { width: 274, label: isUnit ? "Найти единицы" : "Найти условие", selected: [current] },
+      { width: 274, label: isUnit ? uiText("Найти единицы") : uiText("Найти условие"), selected: [current] },
     );
   }
   if (act === "scope") {
@@ -1016,7 +1016,7 @@ async function handleControl(el, act, arg, index) {
         rule.keys = [id];
         update(true);
       },
-      { extra: o === "map" ? null : "Номер строки", glyph: "list" },
+      { extra: o === "map" ? null : uiText("Номер строки"), glyph: "list" },
     );
   if (act === "match") {
     autoMatch(rule);
@@ -1031,13 +1031,13 @@ async function handleControl(el, act, arg, index) {
         rule[arg][+index] = id;
         update(true);
       },
-      { file: arg.startsWith("right") ? ref : doc, extra: arg === "columns" ? "Новый столбец" : null },
+      { file: arg.startsWith("right") ? ref : doc, extra: arg === "columns" ? uiText("Новый столбец") : null },
     );
   if (act === "addJoin" || act === "dropJoin") {
     const from = arg === "columns" ? "rightColumns" : "rightKeys";
     if (act === "addJoin") {
       const next = ref.columns.find((c) => !rule[from].includes(c.id));
-      if (!next) throw new Error("Все доступные столбцы уже выбраны.");
+      if (!next) throw new Error(uiText("Все доступные столбцы уже выбраны."));
       rule[from].push(next.id);
       rule[arg].push(arg === "columns" ? -1 : (doc.columns.find((c) => !rule.keys.includes(c.id))?.id ?? 0));
     } else {
@@ -1075,7 +1075,7 @@ async function handleControl(el, act, arg, index) {
     return;
   }
   if (act === "saveSteps")
-    return nameDialog("Сохранить рецепт", savedName || "Рецепт " + (library.recipes.length + 1), async (name) => {
+    return nameDialog(uiText("Сохранить рецепт"), savedName || uiText("Рецепт ") + (library.recipes.length + 1), async (name) => {
       const write = async () => {
         savedName = name;
         library.recipes = library.recipes.filter((r) => r.name !== name);
@@ -1084,26 +1084,26 @@ async function handleControl(el, act, arg, index) {
         renderControls();
       };
       if (library.recipes.some((r) => r.name === name))
-        confirmDialog("Обновить рецепт?", "Предыдущие шаги будут заменены.", "Обновить", write);
+        confirmDialog(uiText("Обновить рецепт?"), uiText("Предыдущие шаги будут заменены."), uiText("Обновить"), write);
       else await write();
     });
   if (act === "load") return libraryList("recipes");
   if (act === "saveRecipe") {
     const reply = await request(
       "saveRecipe",
-      { recipe: { version: 1, name: savedName || "Рецепт", steps } },
-      "Сохраняем рецепт…",
+      { recipe: { version: 1, name: savedName || uiText("Рецепт"), steps } },
+      uiText("Сохраняем рецепт…"),
     );
-    if (reply) notice("Рецепт сохранён", "success");
+    if (reply) notice(uiText("Рецепт сохранён"), "success");
     return;
   }
   if (act === "loadRecipe") {
-    const recipe = await request("loadRecipe", {}, "Открываем рецепт…");
+    const recipe = await request("loadRecipe", {}, uiText("Открываем рецепт…"));
     if (recipe) openRecipe(recipe);
     return;
   }
   if (act === "newRecipe")
-    return confirmDialog("Создать новый рецепт?", "Текущий набор шагов будет очищен.", "Создать", () => {
+    return confirmDialog(uiText("Создать новый рецепт?"), uiText("Текущий набор шагов будет очищен."), uiText("Создать"), () => {
       steps = [];
       savedName = "";
       update(true);

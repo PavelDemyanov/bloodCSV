@@ -6,15 +6,15 @@ const titleLine = (title, subtitle = "", actions = "") =>
   `<div class="viewTitle spread"><div class="grow"><h1 class="ellipsis">${esc(title)}</h1>${subtitle ? `<p class="note">${esc(subtitle)}</p>` : ""}</div>${actions}</div>`;
 const metrics = (items) =>
   `<div class="metrics">${items.map(([label, count, cls]) => `<div title="${esc(fmt(count))}"><small class="ellipsis">${esc(label)}</small><b class="ellipsis ${cls || ""}">${fmt(count)}</b></div>`).join("")}</div>`;
-const exportButton = () => btn("export", "Экспорт", "export", "ghost");
+const exportButton = () => btn("export", uiText("Экспорт"), "export", "ghost");
 const currentVersion = () => ({ version: latest?.version, excluded: [...excluded.keys()] });
 let currentPage = null,
   reportPage = 0;
 function displayName(o) {
-  return ops[o]?.label || "Массовая правка";
+  return ops[o]?.label || uiText("Массовая правка");
 }
 function previewRecipeTitle() {
-  return `<div class="stack" style="padding:0 var(--pad) 14px"><p class="note">Каждый шаг получает результат предыдущего. После проверки рецепт можно применить целиком или сохранить копию.</p></div>`;
+  return `<div class="stack" style="padding:0 var(--pad) 14px"><p class="note">${uiText("Каждый шаг получает результат предыдущего. После проверки рецепт можно применить целиком или сохранить копию.")}</p></div>`;
 }
 function noResult() {
   const o = rule.op;
@@ -22,66 +22,66 @@ function noResult() {
     if (!steps.length)
       return emptyBox(
         "recipe",
-        "Соберите рецепт",
-        "Добавьте действия в нужном порядке. Их можно повторить на другой таблице или целой папке.",
-        btn("firstStep", "Добавить шаг", "plus", "toned"),
+        uiText("Соберите рецепт"),
+        uiText("Добавьте действия в нужном порядке. Их можно повторить на другой таблице или целой папке."),
+        btn("firstStep", uiText("Добавить шаг"), "plus", "toned"),
       );
     return (
-      titleLine(savedName || "Рецепт", fmt(steps.length) + " шагов") +
+      titleLine(savedName || uiText("Рецепт"), fmt(steps.length) + uiText(" шагов")) +
       previewRecipeTitle() +
       emptyBox(
         "play",
-        "Проверьте последовательность",
-        "Исходный файл останется на диске без изменений до сохранения.",
-        btn("preview", "Проверить рецепт", "play", "toned"),
+        uiText("Проверьте последовательность"),
+        uiText("Исходный файл останется на диске без изменений до сохранения."),
+        btn("preview", uiText("Проверить рецепт"), "play", "toned"),
       )
     );
   }
   if (o === "output")
     return emptyBox(
       "export",
-      "Настройка результата",
-      "Добавьте этот шаг в рецепт. Он определяет, как будет сохранена преобразованная таблица.",
+      uiText("Настройка результата"),
+      uiText("Добавьте этот шаг в рецепт. Он определяет, как будет сохранена преобразованная таблица."),
     );
   if (o === "merge")
     return emptyBox(
       "stack",
-      "Объединение таблиц",
-      "Текущая таблица идёт первой. Выберите дополнительные файлы и проверьте результат перед применением.",
-      btn("preview", "Выбрать файлы…", "folder", "toned"),
+      uiText("Объединение таблиц"),
+      uiText("Текущая таблица идёт первой. Выберите дополнительные файлы и проверьте результат перед применением."),
+      btn("preview", uiText("Выбрать файлы…"), "folder", "toned"),
     );
   if (["compare", "sync"].includes(o) && !ref)
     return emptyBox(
       ops[o].glyph,
-      o === "sync" ? "Два журнала на одной шкале" : "Сравнение двух таблиц",
-      "Откройте второй файл. После выбора ключей здесь появятся совпадения и расхождения.",
-      btn("pickRef", "Открыть файл…", "folder", "toned"),
+      o === "sync" ? uiText("Два журнала на одной шкале") : uiText("Сравнение двух таблиц"),
+      uiText("Откройте второй файл. После выбора ключей здесь появятся совпадения и расхождения."),
+      btn("pickRef", uiText("Открыть файл…"), "folder", "toned"),
     );
   if (o === "dict" && rule.params.fromRef && !ref)
     return emptyBox(
       "list",
-      "Откройте файл словаря",
-      "Выберите в нём столбцы исходного и нового значения.",
-      btn("pickRef", "Открыть файл…", "folder", "toned"),
+      uiText("Откройте файл словаря"),
+      uiText("Выберите в нём столбцы исходного и нового значения."),
+      btn("pickRef", uiText("Открыть файл…"), "folder", "toned"),
     );
-  const action = tab === "chart" ? "Построить" : o === "splitFiles" ? "Проверить разбиение" : "Предпросмотр";
+  const action = tab === "chart" ? uiText("Построить") : o === "splitFiles" ? uiText("Проверить разбиение") : uiText("Предпросмотр");
   const text =
     o === "example"
-      ? "Например, MR-1201 → 1201 и MR-1340 → 1340. Проверьте найденное правило перед применением."
+      ? uiText("Например, MR-1201 → 1201 и MR-1340 → 1340. Проверьте найденное правило перед применением.")
       : o === "dict"
-        ? "Добавьте пары «было» и «стало» или выберите значения из текущей таблицы."
+        ? uiText("Добавьте пары «было» и «стало» или выберите значения из текущей таблицы.")
         : o === "set" && !rule.params.value
-          ? "Поле значения пустое. Если оставить его таким, содержимое выбранных ячеек будет удалено."
+          ? uiText("Поле значения пустое. Если оставить его таким, содержимое выбранных ячеек будет удалено.")
           : o === "filter"
-            ? "Добавьте условия и проверьте результат. Отбор строк не меняет содержимое файла."
+            ? uiText("Добавьте условия и проверьте результат. Отбор строк не меняет содержимое файла.")
             : tab === "chart"
-              ? "Выберите столбцы и диапазон строк."
+              ? uiText("Выберите столбцы и диапазон строк.")
               : large()
-                ? "Большая таблица. Когда параметры будут готовы, запустите расчёт."
-                : "Настройте действие слева. Предпросмотр покажет точное число изменений и строки, которые стоит проверить.";
+                ? uiText("Большая таблица. Когда параметры будут готовы, запустите расчёт.")
+                : uiText("Настройте действие слева. Предпросмотр покажет точное число изменений и строки, которые стоит проверить.");
   return emptyBox(
     ops[o].glyph,
-    o === "example" ? "Покажите пару примеров" : o === "dict" ? "Что заменить?" : displayName(o),
+    o === "example" ? uiText("Покажите пару примеров") : o === "dict" ? uiText("Что заменить?") : displayName(o),
     text,
     btn("preview", action, "eye", "toned"),
   );
@@ -94,14 +94,14 @@ window.partialPreview = (info) => {
   const previous = currentPage;
   currentPage = info.page;
   $("#view").innerHTML =
-    titleLine("Первые примеры", "Предварительные данные по началу таблицы") +
-    '<div class="row hint"><i class="spinner"></i>Считаем все строки. Применение станет доступно после проверки.</div>' +
+    titleLine(uiText("Первые примеры"), uiText("Предварительные данные по началу таблицы")) +
+    `<div class="row hint"><i class="spinner"></i>${uiText("Считаем все строки. Применение станет доступно после проверки.")}</div>` +
     planGrid(info, false);
   currentPage = previous;
   $("#view").inert = true;
-  $("#actions").innerHTML = btn("cancelPreview", "Отменить расчёт", "", "", 'id="stopPreview"');
+  $("#actions").innerHTML = btn("cancelPreview", uiText("Отменить расчёт"), "", "", 'id="stopPreview"');
   $("#stopPreview").onclick = cancelTask;
-  $("#status").textContent = "Предварительный результат";
+  $("#status").textContent = uiText("Предварительный результат");
 };
 async function preview(automatic = false) {
   if (task) return;
@@ -117,15 +117,15 @@ async function preview(automatic = false) {
     }
     const r = packedRule();
     const cmd = o === "splitFiles" ? "split" : tab === "chart" ? "plot" : "preview";
-    const args = { scope, rule: r, label: displayName(o), gps: o === "map" };
+    const args = { scope, rule: r, label: ops[o]?.labelKey || "", gps: o === "map" };
     if (cmd === "split") {
       args.size = r.params.style === "rows" ? Number(r.params.value) : 0;
       args.column = r.params.style === "rows" ? -1 : r.columns[0];
       if (r.params.style === "rows" && (!Number.isInteger(args.size) || args.size < 1 || args.size > 1e9))
-        throw new Error("Укажите положительное целое число строк.");
+        throw new Error(uiText("Укажите положительное целое число строк."));
     }
     if (cmd === "preview") pendingPreview = local;
-    const a = await request(cmd, args, cmd === "plot" ? "Готовим точки…" : "Проверяем строки…", automatic);
+    const a = await request(cmd, args, cmd === "plot" ? uiText("Готовим точки…") : uiText("Проверяем строки…"), automatic);
     if (revision !== local) return;
     if (!a) {
       latest = null;
@@ -142,7 +142,7 @@ async function preview(automatic = false) {
     if (revision !== local) return;
     latest = null;
     renderView();
-    if (automatic) $("#view").innerHTML = emptyBox("warning", "Проверьте параметры", e.message);
+    if (automatic) $("#view").innerHTML = emptyBox("warning", uiText("Проверьте параметры"), e.message);
     else handleError(e);
   } finally {
     pendingPreview = null;
@@ -155,7 +155,7 @@ async function runReport(cmd) {
   const data = await request(
     cmd,
     args,
-    cmd === "batch" ? "Проверяем папку…" : cmd === "merge" ? "Сопоставляем заголовки…" : "Выполняем шаги…",
+    cmd === "batch" ? uiText("Проверяем папку…") : cmd === "merge" ? uiText("Сопоставляем заголовки…") : uiText("Выполняем шаги…"),
   );
   if (!data || before !== revision) return;
   latest = data;
@@ -176,23 +176,23 @@ function renderView() {
     const disabled = (o === "recipe" && !steps.length) || (["sync", "compare"].includes(o) && !ref);
     const label =
       tab === "recipe"
-        ? "Проверить рецепт"
+        ? uiText("Проверить рецепт")
         : tab === "chart"
-          ? "Построить"
+          ? uiText("Построить")
           : o === "merge"
-            ? "Выбрать файлы…"
+            ? uiText("Выбрать файлы…")
             : o === "splitFiles"
-              ? "Проверить разбиение"
-              : "Предпросмотр";
+              ? uiText("Проверить разбиение")
+              : uiText("Предпросмотр");
     actions.innerHTML =
       o === "output"
         ? ""
         : btn("preview", label, tab === "chart" ? "chart" : "eye", "primary", disabled ? "disabled" : "");
-    if (doc.filtered && scope === "visible" && !isWhole(o)) status.textContent = "Только видимые строки";
+    if (doc.filtered && scope === "visible" && !isWhole(o)) status.textContent = uiText("Только видимые строки");
     return;
   }
   if (["charts", "map"].includes(latest.type)) {
-    actions.innerHTML = btn("preview", "Обновить", "reset", "ghost");
+    actions.innerHTML = btn("preview", uiText("Обновить"), "reset", "ghost");
     renderPlot();
     return;
   }
@@ -205,20 +205,20 @@ function renderView() {
     const d = latest.data;
     view.innerHTML =
       titleLine(
-        "Объединение файлов",
-        "Поля исходных файлов сопоставлены по " + (doc.header ? "заголовкам" : "позициям"),
+        uiText("Объединение файлов"),
+        uiText("Поля исходных файлов сопоставлены по ") + (doc.header ? uiText("заголовкам") : uiText("позициям")),
         exportButton(),
       ) +
       metrics([
-        ["Файлов", latest.files],
-        ["Добавится строк", latest.added, "good"],
-        ["Итого строк", d.height],
-        ["Столбцов", d.width],
+        [uiText("Файлов"), latest.files],
+        [uiText("Добавится строк"), latest.added, "good"],
+        [uiText("Итого строк"), d.height],
+        [uiText("Столбцов"), d.width],
       ]) +
-      '<p class="hint">Первые строки результата</p>' +
+      `<p class="hint">${uiText("Первые строки результата")}</p>` +
       sampleGrid(latest.sample, doc.header);
     actions.innerHTML =
-      btn("preview", "Выбрать заново", "folder", "ghost") + btn("apply", "Объединить", "stack", "primary");
+      btn("preview", uiText("Выбрать заново"), "folder", "ghost") + btn("apply", uiText("Объединить"), "stack", "primary");
     return;
   }
   const split = latest.type === "split",
@@ -227,42 +227,42 @@ function renderView() {
   const n = batch ? latest.valid : split ? r.length : latest.changed;
   view.innerHTML =
     titleLine(
-      split ? "Разбиение" : batch ? "Проверка папки" : "Проверка рецепта",
+      split ? uiText("Разбиение") : batch ? uiText("Проверка папки") : uiText("Проверка рецепта"),
       split || batch
-        ? "Оригиналы останутся на месте. Результат сохранится в новой папке."
-        : "Файл на диске не изменится до сохранения.",
+        ? uiText("Оригиналы останутся на месте. Результат сохранится в новой папке.")
+        : uiText("Файл на диске не изменится до сохранения."),
       split || batch ? "" : exportButton(),
     ) +
     metrics(
       split
         ? [
-            ["Частей", n],
-            ["Строк", doc.height],
-            ["Столбцов", doc.width],
+            [uiText("Частей"), n],
+            [uiText("Строк"), doc.height],
+            [uiText("Столбцов"), doc.width],
           ]
         : batch
           ? [
-              ["Всего файлов", r.length],
-              ["Готовы", n, "good"],
-              ["Пропустить", r.length - n, r.length === n ? "" : "warn"],
+              [uiText("Всего файлов"), r.length],
+              [uiText("Готовы"), n, "good"],
+              [uiText("Пропустить"), r.length - n, r.length === n ? "" : "warn"],
             ]
           : [
-              ["Шагов", r.length],
-              ["Изменений", n, "good"],
-              ["Предупреждений", latest.issues, latest.issues ? "warn" : ""],
+              [uiText("Шагов"), r.length],
+              [uiText("Изменений"), n, "good"],
+              [uiText("Предупреждений"), latest.issues, latest.issues ? "warn" : ""],
             ],
     ) +
     reportGrid();
   actions.innerHTML =
-    (split || batch ? "" : btn("preview", "Проверить снова", "reset", "ghost")) +
+    (split || batch ? "" : btn("preview", uiText("Проверить снова"), "reset", "ghost")) +
     btn(
       split ? "writeParts" : batch ? "writeBatch" : "apply",
-      split || batch ? "Сохранить в папку…" : "Применить рецепт",
+      split || batch ? uiText("Сохранить в папку…") : uiText("Применить рецепт"),
       split || batch ? "folder" : "check",
       "primary",
       n ? "" : "disabled",
     );
-  if (batch) status.textContent = "Отчёт будет рядом с результатами";
+  if (batch) status.textContent = uiText("Отчёт будет рядом с результатами");
 }
 function sampleGrid(rows, header) {
   const cols = rows[0] || [];
@@ -277,12 +277,12 @@ function reportGrid() {
     split = latest.type === "split",
     recipe = latest.type === "recipe";
   const page = rows.slice(reportPage * 60, reportPage * 60 + 60);
-  const header = `<tr><th>${recipe ? "Шаг" : "Файл"}</th><th class="n" width="100">${recipe ? "Подходят" : "Строк"}</th>${split ? "" : '<th class="n" width="105">Изменения</th><th width="36%">Проверка</th>'}</tr>`;
+  const header = `<tr><th>${recipe ? uiText("Шаг") : uiText("Файл")}</th><th class="n" width="100">${recipe ? uiText("Подходят") : uiText("Строк")}</th>${split ? "" : `<th class="n" width="105">${uiText("Изменения")}</th><th width="36%">${uiText("Проверка")}</th>`}</tr>`;
   const body = page
     .map((r, j) => {
       const example =
         recipe && r.after ? `<div class="before">${esc(r.before || "∅")} → ${esc(r.after)}</div>` : "";
-      let msg = r.note || (r.issues ? fmt(r.issues) + " предупреждений" : "Готово");
+      let msg = r.note || (r.issues ? fmt(r.issues) + uiText(" предупреждений") : uiText("Готово"));
       return `<tr><td title="${esc(r.title)}">${recipe ? j + 1 + reportPage * 60 + ". " : ""}${esc(r.title)}</td><td class="n">${fmt(r.matched)}</td>${split ? "" : `<td class="n">${fmt(r.changed)}</td><td title="${esc(msg)}" class="${r.note || r.issues ? "warn" : "good"}">${esc(msg)}${example}</td>`}</tr>`;
     })
     .join("");
@@ -314,43 +314,43 @@ function planMetrics() {
   const summary =
     o === "filter"
       ? [
-          ["Подходят", p.matched, "good"],
-          ["Всего", doc.height],
+          [uiText("Подходят"), p.matched, "good"],
+          [uiText("Всего"), doc.height],
         ]
       : o === "dedup"
         ? [
-            ["Проверено", p.matched],
-            ["Группы", p.groups],
-            ["Повторы", p.counts.remove, "warn"],
-            ["Сохранить", p.counts.keep + p.counts.change],
+            [uiText("Проверено"), p.matched],
+            [uiText("Группы"), p.groups],
+            [uiText("Повторы"), p.counts.remove, "warn"],
+            [uiText("Сохранить"), p.counts.keep + p.counts.change],
           ]
         : o === "validate" || (o === "spikes" && rule.params.style === "report")
           ? [
-              ["Проверено", p.matched],
-              ["Проблемы", trouble, trouble ? "warn" : "good"],
+              [uiText("Проверено"), p.matched],
+              [uiText("Проблемы"), trouble, trouble ? "warn" : "good"],
             ]
           : o === "compare" || o === "sync"
             ? [
-                ["Обновить", p.changed, "good"],
-                ["Нет пары", p.counts.missing],
-                ["Новые", p.counts.extra],
-                ["Проверить", trouble, trouble ? "warn" : ""],
+                [uiText("Обновить"), p.changed, "good"],
+                [uiText("Нет пары"), p.counts.missing],
+                [uiText("Новые"), p.counts.extra],
+                [uiText("Проверить"), trouble, trouble ? "warn" : ""],
               ]
             : o === "dropColumns" || o === "dropEmptyCols"
               ? [
-                  ["Столбцов", doc.width],
-                  ["Удалить", p.changed, "warn"],
-                  ["Останется", doc.width - p.changed],
+                  [uiText("Столбцов"), doc.width],
+                  [uiText("Удалить"), p.changed, "warn"],
+                  [uiText("Останется"), doc.width - p.changed],
                 ]
               : [
-                  ["По условию", p.matched],
-                  [isDestructive(o) ? "Удалить" : "Изменить", p.changed, isDestructive(o) ? "warn" : "good"],
+                  [uiText("По условию"), p.matched],
+                  [isDestructive(o) ? uiText("Удалить") : uiText("Изменить"), p.changed, isDestructive(o) ? "warn" : "good"],
                   ...(p.writes > p.changed
-                    ? [["Ячеек", p.writes]]
+                    ? [[uiText("Ячеек"), p.writes]]
                     : p.numeric
-                      ? [["Разница суммы", p.difference, "good"]]
+                      ? [[uiText("Разница суммы"), p.difference, "good"]]
                       : []),
-                  ["Проверить", trouble, trouble ? "warn" : ""],
+                  [uiText("Проверить"), trouble, trouble ? "warn" : ""],
                 ];
   return metrics(summary);
 }
@@ -363,7 +363,7 @@ function planHead() {
   if (groups.length > 1) {
     tabs =
       '<div class="groups">' +
-      [["all", "Все"], ...groups]
+      [["all", uiText("Все")], ...groups]
         .map(
           ([id, label]) =>
             `<button data-act="category:${id}" class="${id === category ? "active" : ""}">${esc(label)} <small>${fmt(id === "all" ? found : p.counts[id])}</small></button>`,
@@ -371,16 +371,16 @@ function planHead() {
         .join("") +
       "</div>";
   }
-  const active = o === "compare" || o === "sync" ? "Сравнение" : isReport(o) ? "Результаты" : "Предпросмотр";
+  const active = o === "compare" || o === "sync" ? uiText("Сравнение") : isReport(o) ? uiText("Результаты") : uiText("Предпросмотр");
   const sub = p.added.length
-    ? "Новые столбцы · " + p.added.slice(0, 5).join(", ") + (p.added.length > 5 ? "…" : "")
+    ? uiText("Новые столбцы · ") + p.added.slice(0, 5).join(", ") + (p.added.length > 5 ? "…" : "")
     : "";
   const hint = [
     p.hint,
     p.empty
-      ? "Пропущено пустых значений · " + fmt(p.empty)
+      ? uiText("Пропущено пустых значений · ") + fmt(p.empty)
       : p.emptyInputs
-        ? "Включены пустые значения · " + fmt(p.emptyInputs)
+        ? uiText("Включены пустые значения · ") + fmt(p.emptyInputs)
         : "",
   ]
     .filter(Boolean)
@@ -389,7 +389,7 @@ function planHead() {
     titleLine(
       active,
       sub,
-      `<div class="row gap0">${mini("refresh", "reset", "Пересчитать")}${exportButton()}</div>`,
+      `<div class="row gap0">${mini("refresh", "reset", uiText("Пересчитать"))}${exportButton()}</div>`,
     ) +
     planMetrics() +
     (hint ? `<p class="hint">${esc(hint)}</p>` : "") +
@@ -399,15 +399,15 @@ function planHead() {
 function planGrid(data = latest, interactive = true) {
   if (!currentPage?.rows?.length) {
     const why = !latest.matched
-      ? "Измените диапазон или условия."
+      ? uiText("Измените диапазон или условия.")
       : latest.issues
-        ? "Проверьте предупреждения."
+        ? uiText("Проверьте предупреждения.")
         : rule.op === "validate"
-          ? "Проверенные строки соответствуют условиям."
-          : "Значения уже соответствуют правилу.";
+          ? uiText("Проверенные строки соответствуют условиям.")
+          : uiText("Значения уже соответствуют правилу.");
     return emptyBox(
       "check",
-      !latest.matched ? "Нет подходящих строк" : rule.op === "validate" ? "Проблем не найдено" : "Нет изменений",
+      !latest.matched ? uiText("Нет подходящих строк") : rule.op === "validate" ? uiText("Проблем не найдено") : uiText("Нет изменений"),
       why,
     );
   }
@@ -418,14 +418,14 @@ function planGrid(data = latest, interactive = true) {
   const all = marked.length && marked.every((r) => !excluded.has(r.id));
   const some = marked.some((r) => !excluded.has(r.id));
   const checked = can
-    ? `<th style="width:39px">${marked.length ? `<input type="checkbox" id="togglePage" title="Включить или исключить эту страницу" aria-label="Текущая страница" ${all ? "checked" : ""} data-mixed="${some && !all}">` : ""}</th>`
+    ? `<th style="width:39px">${marked.length ? `<input type="checkbox" id="togglePage" title="${uiText("Включить или исключить эту страницу")}" aria-label="${uiText("Текущая страница")}" ${all ? "checked" : ""} data-mixed="${some && !all}">` : ""}</th>`
     : "";
-  const header = `<tr>${checked}<th style="width:${can ? 76 : 87}px">Строка</th>${write ? '<th style="width:20%">Столбец</th><th>Было</th><th class="arrow" style="width:17px"></th><th>Стало</th>' : '<th style="width:24%">Статус</th><th>Значения и примечания</th>'}<th class="inspectColumn" aria-label="Подробнее"></th></tr>`;
+  const header = `<tr>${checked}<th style="width:${can ? 76 : 87}px">${uiText("Строка")}</th>${write ? `<th style="width:20%">${uiText("Столбец")}</th><th>${uiText("Было")}</th><th class="arrow" style="width:17px"></th><th>${uiText("Стало")}</th>` : `<th style="width:24%">${uiText("Статус")}</th><th>${uiText("Значения и примечания")}</th>`}<th class="inspectColumn" aria-label="${uiText("Подробнее")}"></th></tr>`;
   const cell = (value, label) => `<div title="${esc(label || value)}">${esc(value || "∅")}</div>`;
   const body = contents
     .map((r) => {
       const checked = can
-        ? `<td>${r.canChange ? `<input type="checkbox" aria-label="Включить строку ${r.row}" data-exclude="${r.id}" ${excluded.has(r.id) ? "" : "checked"}>` : ""}</td>`
+        ? `<td>${r.canChange ? `<input type="checkbox" aria-label="${uiText("Включить строку")} ${r.row}" data-exclude="${r.id}" ${excluded.has(r.id) ? "" : "checked"}>` : ""}</td>`
         : "";
       const pos =
         r.row > 0
@@ -437,7 +437,7 @@ function planGrid(data = latest, interactive = true) {
               fmt(r.row),
               "",
               "jump",
-              'title="Перейти к строке без применения"',
+              uiText("title=\"Перейти к строке без применения\""),
             )
           : r.column >= 0
             ? esc(col(r.column)?.letter)
@@ -451,35 +451,35 @@ function planGrid(data = latest, interactive = true) {
         const before = r.edits.map(([, v, , cut]) => cell(v + (cut ? "…" : "")));
         const after = r.edits.map(([, , v, , cut]) => cell(v + (cut ? "…" : "")));
         if (r.count > r.edits.length)
-          names.push(btn("detail:" + r.id, "Ещё " + fmt(r.count - r.edits.length), "", "jump"));
+          names.push(btn("detail:" + r.id, uiText("Ещё ") + fmt(r.count - r.edits.length), "", "jump"));
         body = `<td>${names.join("")}</td><td class="before">${before.join("")}</td><td class="arrow">${icon("arrow")}</td><td class="after">${after.join("")}${r.note ? `<div class="small">${esc(r.note)}</div>` : ""}</td>`;
       } else {
         const label =
           rule.op === "filter"
-            ? "Подходит"
+            ? uiText("Подходит")
             : r.kind === "same"
               ? r.note
-                ? "Пропуск"
-                : "Без правок"
+                ? uiText("Пропуск")
+                : uiText("Без правок")
               : kinds[r.kind];
         const other =
           r.other >= 0
             ? (rule.op === "dedup"
-                ? "Основная № "
+                ? uiText("Основная № ")
                 : rule.op === "validate"
-                  ? "Связана со строкой № "
-                  : "Строка 2-го файла № ") + fmt(r.other)
+                  ? uiText("Связана со строкой № ")
+                  : uiText("Строка 2-го файла № ")) + fmt(r.other)
             : "";
         const prefer =
           rule.op === "dedup" && ["remove", "conflict"].includes(r.kind)
-            ? btn("prefer:" + r.row, "Оставить", "", "link", 'title="Сделать эту строку основной в группе"')
+            ? btn("prefer:" + r.row, uiText("Оставить"), "", "link", uiText("title=\"Сделать эту строку основной в группе\""))
             : "";
         const what = [r.note, other, r.column >= 0 ? colTitle(r.column) : r.context].filter(Boolean).join(" · ");
         body = `<td><span class="badge ${r.kind}">${esc(label)}</span></td><td colspan="${write ? 3 : 1}" title="${esc(what)}">${prefer}${esc(what)}</td>`;
       }
       const details =
         interactive && r.column < 0 && (r.row > 0 || r.other > 0)
-          ? mini("detail:" + r.id, "more", "Подробно о строке " + fmt(r.row > 0 ? r.row : r.other))
+          ? mini("detail:" + r.id, "more", uiText("Подробно о строке ") + fmt(r.row > 0 ? r.row : r.other))
           : "";
       return `<tr class="${excluded.has(r.id) ? "skipped" : ""}">${checked}<td>${pos}</td>${body}<td class="inspectColumn">${details}</td></tr>`;
     })
@@ -491,10 +491,10 @@ function planGrid(data = latest, interactive = true) {
 }
 function pager(page, pages, total) {
   if (pages < 2) return "";
-  return `<div class="pager"><span>${fmt(page * 60 + 1)}–${fmt(Math.min((page + 1) * 60, total))} из ${fmt(total)}</span>
-    <div class="row gap0">${mini("page:0", "first", "В начало", page ? "" : "disabled")}${mini("page:" + (page - 1), "left", "Назад", page ? "" : "disabled")}</div>
-    <input id="pageIndex" aria-label="Номер страницы" value="${page + 1}"> / ${fmt(pages)}
-    <div class="row gap0">${mini("page:" + (page + 1), "right", "Далее", page + 1 >= pages ? "disabled" : "")}${mini("page:" + (pages - 1), "last", "В конец", page + 1 >= pages ? "disabled" : "")}</div></div>`;
+  return `<div class="pager"><span>${fmt(page * 60 + 1)}–${fmt(Math.min((page + 1) * 60, total))} ${uiText("из")} ${fmt(total)}</span>
+    <div class="row gap0">${mini("page:0", "first", uiText("В начало"), page ? "" : "disabled")}${mini("page:" + (page - 1), "left", uiText("Назад"), page ? "" : "disabled")}</div>
+    <input id="pageIndex" aria-label="${uiText("Номер страницы")}" value="${page + 1}"> / ${fmt(pages)}
+    <div class="row gap0">${mini("page:" + (page + 1), "right", uiText("Далее"), page + 1 >= pages ? "disabled" : "")}${mini("page:" + (pages - 1), "last", uiText("В конец"), page + 1 >= pages ? "disabled" : "")}</div></div>`;
 }
 function canShow() {
   return (
@@ -509,26 +509,26 @@ function updateActions() {
     n = latest.changed - excluded.size;
   const hint = $("#status");
   hint.textContent = excluded.size
-    ? "Исключено · " + fmt(excluded.size)
+    ? uiText("Исключено · ") + fmt(excluded.size)
     : latest.changed
-      ? "Одна отмена  ⌘Z"
-      : "Исходные значения сохранятся";
+      ? uiText("Одна отмена  ⌘Z")
+      : uiText("Исходные значения сохранятся");
   const show = canShow()
     ? btn(
         "show",
-        "Показать строки",
+        uiText("Показать строки"),
         "eye",
         latest.changed ? "ghost" : "primary",
-        'title="Открыть эти строки в таблице без применения правок"',
+        uiText("title=\"Открыть эти строки в таблице без применения правок\""),
       )
     : "";
-  const verb = isDestructive(o) ? "Удалить" : o === "compare" || o === "sync" ? "Обновить" : "Применить";
+  const verb = isDestructive(o) ? uiText("Удалить") : o === "compare" || o === "sync" ? uiText("Обновить") : uiText("Применить");
   const noColumns = ["dropColumns", "dropEmptyCols"].includes(o) && n >= doc.width;
   const apply = latest.changed
     ? btn("apply", verb + " · " + fmt(n), "check", "primary", !n || noColumns ? "disabled" : "")
     : "";
-  $("#actions").innerHTML = (excluded.size ? mini("all", "reset", "Снять исключения") : "") + show + apply;
-  if (noColumns) hint.textContent = "Оставьте хотя бы один столбец";
+  $("#actions").innerHTML = (excluded.size ? mini("all", "reset", uiText("Снять исключения")) : "") + show + apply;
+  if (noColumns) hint.textContent = uiText("Оставьте хотя бы один столбец");
   const all = $("#togglePage");
   if (all) all.indeterminate = all.dataset.mixed === "true";
 }
@@ -544,7 +544,7 @@ async function goToPage(index, kind = category) {
   const result = await request(
     "page",
     { page: index, category: kind, version: latest.version },
-    "Готовим страницу…",
+    uiText("Готовим страницу…"),
   );
   if (result && rev === revision) {
     category = kind;
@@ -588,26 +588,26 @@ function confirmUpdate(action, then) {
   const messages = [];
   if (latest.repeated) {
     const conflict = {
-      first: "Берём первую строку.",
-      last: "Берём последнюю строку.",
-      skip: "Строки с этими ключами пропускаем.",
+      first: uiText("Берём первую строку."),
+      last: uiText("Берём последнюю строку."),
+      skip: uiText("Строки с этими ключами пропускаем."),
     };
     messages.push(
-      "Повторов ключа во втором файле — " + fmt(latest.repeated) + ". " + conflict[rule.params.conflicts],
+      uiText("Повторов ключа во втором файле — ") + fmt(latest.repeated) + ". " + conflict[rule.params.conflicts],
     );
   }
   if (latest.emptyInputs)
     messages.push(
-      "Пустых значений — " +
+      uiText("Пустых значений — ") +
         fmt(latest.emptyInputs) +
         ". " +
         (rule.params.skipEmpty
-          ? "Оставляем исходные значения."
-          : "Переносим пустые значения. Это может очистить заполненные ячейки."),
+          ? uiText("Оставляем исходные значения.")
+          : uiText("Переносим пустые значения. Это может очистить заполненные ячейки.")),
     );
   confirmDialog(
-    "Проверить правила обновления",
-    messages.join(" ") + " Параметры можно поменять в разделе «Обновить поля».",
+    uiText("Проверить правила обновления"),
+    messages.join(" ") + uiText(" Параметры можно поменять в разделе «Обновить поля»."),
     action,
     then,
   );
@@ -615,22 +615,22 @@ function confirmUpdate(action, then) {
 function exportMenu(anchor) {
   const options = [];
   if (latest.type === "plan") {
-    if (latest.changed) options.push({ id: "result", label: "Таблица после правки", glyph: "grid" });
+    if (latest.changed) options.push({ id: "result", label: uiText("Таблица после правки"), glyph: "grid" });
     if (canShow() && category !== "all")
-      options.push({ id: category, label: "Текущая группа строк", glyph: "filter" });
+      options.push({ id: category, label: uiText("Текущая группа строк"), glyph: "filter" });
     if (rule.op === "dedup") {
       options.push(
-        { id: "duplicates", label: "Все строки с повторами", glyph: "stack" },
-        { id: "remove", label: "Удаляемые повторы", glyph: "bin" },
+        { id: "duplicates", label: uiText("Все строки с повторами"), glyph: "stack" },
+        { id: "remove", label: uiText("Удаляемые повторы"), glyph: "bin" },
       );
     }
-    if (latest.issues) options.push({ id: "issues", label: "Строки с проблемами", glyph: "warning" });
-    if (latest.counts.extra) options.push({ id: "extra", label: "Новые строки второго файла", glyph: "plus" });
-    if (latest.counts.missing) options.push({ id: "missing", label: "Строки без пары", glyph: "list" });
-    if (latest.counts.change) options.push({ id: "changes", label: "Исходные строки изменений", glyph: "edit" });
-    if (latest.matched) options.push({ id: "scope", label: "Все подходящие строки", glyph: "filter" });
-    options.push({ id: "audit", label: "Отчёт с причинами", glyph: "audit" });
-  } else options.push({ id: "result", label: "Сохранить результат…", glyph: "export" });
+    if (latest.issues) options.push({ id: "issues", label: uiText("Строки с проблемами"), glyph: "warning" });
+    if (latest.counts.extra) options.push({ id: "extra", label: uiText("Новые строки второго файла"), glyph: "plus" });
+    if (latest.counts.missing) options.push({ id: "missing", label: uiText("Строки без пары"), glyph: "list" });
+    if (latest.counts.change) options.push({ id: "changes", label: uiText("Исходные строки изменений"), glyph: "edit" });
+    if (latest.matched) options.push({ id: "scope", label: uiText("Все подходящие строки"), glyph: "filter" });
+    options.push({ id: "audit", label: uiText("Отчёт с причинами"), glyph: "audit" });
+  } else options.push({ id: "result", label: uiText("Сохранить результат…"), glyph: "export" });
   picker(
     anchor,
     options,
@@ -639,19 +639,19 @@ function exportMenu(anchor) {
         const data = await request(
           "export",
           { ...currentVersion(), category: id === "audit" ? category : id, audit: id === "audit" },
-          "Экспортируем…",
+          uiText("Экспортируем…"),
         );
-        if (data) notice("Сохранено · " + data.path, "success", true);
+        if (data) notice(uiText("Сохранено · ") + data.path, "success", true);
       };
-      return id === "result" ? confirmUpdate("Экспортировать", write) : write();
+      return id === "result" ? confirmUpdate(uiText("Экспортировать"), write) : write();
     }),
     { search: false, width: 282 },
   );
 }
 async function performApply() {
   if (!latest) return;
-  const result = await request("apply", currentVersion(), "Применяем…");
-  if (!result && !task) notice("Операция отменена");
+  const result = await request("apply", currentVersion(), uiText("Применяем…"));
+  if (!result && !task) notice(uiText("Операция отменена"));
 }
 async function handlePreview(el, act, arg, index) {
   if (act === "pickRef") return openRef();
@@ -685,7 +685,7 @@ async function handlePreview(el, act, arg, index) {
     return request(
       "show",
       { ...currentVersion(), category: rule.op === "filter" ? "scope" : category },
-      "Показываем строки…",
+      uiText("Показываем строки…"),
     );
   if (act === "apply") {
     const clears = (r) =>
@@ -699,16 +699,16 @@ async function handlePreview(el, act, arg, index) {
       (latest.type === "recipe" && steps.some((s) => isDestructive(s.rule.op) || clears(s.rule)))
     )
       return confirmDialog(
-        "Применить изменения?",
-        "Изменения затронут текущую таблицу. До сохранения оригинал на диске останется прежним. Отмена всей операции — ⌘Z.",
-        "Применить",
+        uiText("Применить изменения?"),
+        uiText("Изменения затронут текущую таблицу. До сохранения оригинал на диске останется прежним. Отмена всей операции — ⌘Z."),
+        uiText("Применить"),
         performApply,
       );
-    return confirmUpdate("Обновить", performApply);
+    return confirmUpdate(uiText("Обновить"), performApply);
   }
   if (act === "writeBatch" || act === "writeParts") {
-    const result = await request(act, { version: latest.version }, "Сохраняем файлы…");
-    if (result) notice("Готово · " + result.path, "success", true);
+    const result = await request(act, { version: latest.version }, uiText("Сохраняем файлы…"));
+    if (result) notice(uiText("Готово · ") + result.path, "success", true);
     return;
   }
   if (typeof plotAction === "function") return plotAction(el, act, arg);
@@ -719,25 +719,25 @@ async function handlePreview(el, act, arg, index) {
 async function inspectEntry(index, page = 0, part = 0) {
   const item = currentPage?.rows.find((r) => r.id === index);
   if (!item || task) return;
-  const detail = await request("inspect", { index, page, part, version: latest.version }, "Открываем строку…");
+  const detail = await request("inspect", { index, page, part, version: latest.version }, uiText("Открываем строку…"));
   if (!detail) return;
   const stepper = (key, pos, total, label) =>
     total <= 1
       ? ""
       : `<div class="row gap0">
-    ${mini(key + ":" + (pos - 1), "left", "Назад", pos ? "" : "disabled")}
+    ${mini(key + ":" + (pos - 1), "left", uiText("Назад"), pos ? "" : "disabled")}
     <small>${esc(label)} · ${fmt(pos + 1)} / ${fmt(total)}</small>
-    ${mini(key + ":" + (pos + 1), "right", "Вперёд", pos + 1 < total ? "" : "disabled")}
+    ${mini(key + ":" + (pos + 1), "right", uiText("Вперёд"), pos + 1 < total ? "" : "disabled")}
     </div>`;
-  const title = (item.row > 0 ? "Строка " : "Строка второго файла ") + fmt(item.row > 0 ? item.row : item.other);
+  const title = (item.row > 0 ? uiText("Строка ") : uiText("Строка второго файла ")) + fmt(item.row > 0 ? item.row : item.other);
   const fields =
-    "Столбцы " +
+    uiText("Столбцы ") +
     fmt(detail.from) +
     "–" +
     fmt(detail.from + detail.cells.length - 1) +
-    " из " +
+    uiText(" из ") +
     fmt(detail.fields);
-  const value = (s, size) => (s ? esc(s) : `<span class="note">${size ? "Конец значения" : "Пусто"}</span>`);
+  const value = (s, size) => (s ? esc(s) : `<span class="note">${size ? uiText("Конец значения") : uiText("Пусто")}</span>`);
   const cells = detail.cells
     .map(
       (c) => `<div class="inspected">
@@ -749,13 +749,13 @@ async function inspectEntry(index, page = 0, part = 0) {
     </div>`,
     )
     .join("");
-  const heading = item.count ? '<div class="comparison"><small>Было</small><small>Стало</small></div>' : "";
+  const heading = item.count ? `<div class="comparison"><small>${uiText("Было")}</small><small>${uiText("Стало")}</small></div>` : "";
   const nav =
-    stepper("fields", page, detail.pages, "Страница") + stepper("part", part, detail.parts, "Фрагмент текста");
+    stepper("fields", page, detail.pages, uiText("Страница")) + stepper("part", part, detail.parts, uiText("Фрагмент текста"));
   const checkButton = item.canChange
     ? btn(
         "include",
-        excluded.has(index) ? "Вернуть в правку" : "Исключить из правки",
+        excluded.has(index) ? uiText("Вернуть в правку") : uiText("Исключить из правки"),
         excluded.has(index) ? "check" : "minus",
         "link",
       )
@@ -763,11 +763,11 @@ async function inspectEntry(index, page = 0, part = 0) {
   popup(
     null,
     `<div class="detailHeading stack">
-    <div class="spread"><h2>${esc(title)}</h2>${mini("dismiss", "close", "Закрыть")}</div>
+    <div class="spread"><h2>${esc(title)}</h2>${mini("dismiss", "close", uiText("Закрыть"))}</div>
     ${item.note ? note(item.note) : ""}
     ${heading}</div><div class="detailBody">${cells}</div>
     ${nav ? `<div class="popFoot spread">${nav}</div>` : ""}
-    <div class="popFoot spread"><small>${esc(fields)}</small><div class="row">${checkButton}${btn("dismiss", "Готово", "", "primary")}</div></div>`,
+    <div class="popFoot spread"><small>${esc(fields)}</small><div class="row">${checkButton}${btn("dismiss", uiText("Готово"), "", "primary")}</div></div>`,
     752,
     Math.min(innerHeight - 40, 696),
   );

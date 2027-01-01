@@ -25,16 +25,16 @@ static NSString *term(const Condition& c) {
 static NSString *caption(const Condition& f) {
     if (f.op == "in" && f.choices.size() == 1) {
         auto& v = *f.choices.begin();
-        return v.empty() ? @"= (пусто)" : [@"= " stringByAppendingString:DisplayValue(NSStr(preview(v, 90)))];
+        return v.empty() ? PKL(@"= (пусто)") : [@"= " stringByAppendingString:DisplayValue(NSStr(preview(v, 90)))];
     }
     if (f.op == "in")
-        return [NSString stringWithFormat:@"выбрано %@", Count(f.choices.size())];
+        return [NSString stringWithFormat:PKL(@"выбрано %@"), Count(f.choices.size())];
     if (f.op == "empty")
-        return @"пустые";
+        return PKL(@"пустые");
     if (f.op == "full")
-        return @"непустые";
+        return PKL(@"непустые");
     if (f.op == "contains")
-        return [NSString stringWithFormat:@"содержит «%@»", DisplayValue(NSStr(preview(f.value, 90)))];
+        return [NSString stringWithFormat:PKL(@"содержит «%@»"), DisplayValue(NSStr(preview(f.value, 90)))];
     return term(f);
 }
 static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, CGFloat h) {
@@ -148,19 +148,20 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
     title.lineBreakMode = NSLineBreakByTruncatingTail;
     add(root, title, 15, 16, 197, 19);
     for (int i = 0; i < 2; ++i) {
-        auto sort = Tool(i ? @"arrow.down" : @"arrow.up", @"",
-                         i ? @"Сортировать по убыванию" : @"Сортировать по возрастанию", self, @selector(sort:));
+        auto sort =
+            Tool(i ? @"arrow.down" : @"arrow.up", @"",
+                 i ? PKL(@"Сортировать по убыванию") : PKL(@"Сортировать по возрастанию"), self, @selector(sort:));
         sort.tag = i;
         sort.selected = _column == _table->sortColumn && _table->ascending == !i;
         add(root, sort, 218 + i * 36, 9, 33, 30);
     }
     _search = [NSSearchField new];
-    _search.placeholderString = @"Текст или условие, например > 10";
+    _search.placeholderString = PKL(@"Текст или условие, например > 10");
     _search.font = Font(12);
     _search.toolTip =
-        @"Поиск по части текста. Для сравнения введите =, ≠, >, <, ≥ или ≤ и значение. Нажмите Return.";
+        PKL(@"Поиск по части текста. Для сравнения введите =, ≠, >, <, ≥ или ≤ и значение. Нажмите Return.");
     _search.delegate = self;
-    _search.accessibilityLabel = @"Отфильтровать значения";
+    _search.accessibilityLabel = PKL(@"Отфильтровать значения");
     _search.sendsSearchStringImmediately = YES;
     _search.focusRingType = NSFocusRingTypeNone;
     if (active) {
@@ -168,15 +169,15 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
         _checked = it->second.choices;
     }
     add(root, _search, 12, 47, 278, 28);
-    auto empty = Tool(nil, @"Пустые", @"Показать пустые ячейки и пробелы", self, @selector(blanks:));
-    auto full = Tool(nil, @"Непустые", @"Показать заполненные ячейки", self, @selector(blanks:));
+    auto empty = Tool(nil, PKL(@"Пустые"), PKL(@"Показать пустые ячейки и пробелы"), self, @selector(blanks:));
+    auto full = Tool(nil, PKL(@"Непустые"), PKL(@"Показать заполненные ячейки"), self, @selector(blanks:));
     empty.textSize = full.textSize = 12;
     empty.selected = active && it->second.op == "empty";
     full.selected = active && it->second.op == "full";
     full.tag = 1;
     add(root, empty, 10, 82, 73, 25);
     add(root, full, 86, 82, 88, 25);
-    _reset = Tool(nil, @"Сбросить", @"Снять фильтр этого столбца", self, @selector(reset:));
+    _reset = Tool(nil, PKL(@"Сбросить"), PKL(@"Снять фильтр этого столбца"), self, @selector(reset:));
     _reset.textSize = 12;
     _reset.enabled = active;
     add(root, _reset, 203, 82, 89, 25);
@@ -204,19 +205,21 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
     _list.delegate = self;
     _list.target = self;
     _list.action = @selector(choose:);
-    _list.accessibilityLabel = @"Значения столбца";
+    _list.accessibilityLabel = PKL(@"Значения столбца");
     scroll.documentView = _list;
     [root addSubview:scroll];
-    _notice = Label(@"Подсчёт значений…", 11.5, NSFontWeightRegular, Quiet());
+    _notice = Label(PKL(@"Подсчёт значений…"), 11.5, NSFontWeightRegular, Quiet());
     _notice.lineBreakMode = NSLineBreakByTruncatingTail;
     _notice.identifier = @"filterCount";
     add(root, _notice, 15, 278, 272, 18);
     add(root, Divider(), 12, 300, 278, 1);
-    auto cancel = Tool(nil, @"Отмена", @"Закрыть без изменений  Esc", self, @selector(cancelOperation:));
+    auto cancel = Tool(nil, PKL(@"Отмена"), PKL(@"Закрыть без изменений  Esc"), self, @selector(cancelOperation:));
     add(root, cancel, 9, 311, 86, 31);
-    _apply = Tool(nil, @"Применить", @"Применить условие или выбранные значения  ↩", self, @selector(apply:));
+    _apply =
+        Tool(nil, PKL(@"Применить"), PKL(@"Применить условие или выбранные значения  ↩"), self, @selector(apply:));
     _apply.primary = YES;
-    _apply.accessibilityHelp = @"Return применяет фильтр. В списке нажмите пробел для выбора нескольких значений.";
+    _apply.accessibilityHelp =
+        PKL(@"Return применяет фильтр. В списке нажмите пробел для выбора нескольких значений.");
     add(root, _apply, 131, 311, 159, 31);
     [self updateButton];
     auto job = _load = std::make_shared<std::atomic_bool>();
@@ -292,7 +295,8 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
 }
 - (void)updateButton {
     const bool checks = self.applyChecks;
-    _apply.title = checks ? [NSString stringWithFormat:@"Показать (%@)", Count(_checked.size())] : @"Применить";
+    _apply.title =
+        checks ? [NSString stringWithFormat:PKL(@"Показать (%@)"), Count(_checked.size())] : PKL(@"Применить");
     _apply.accessibilityLabel = _apply.title;
     _apply.enabled = checks || (_search.stringValue.length && !_validation);
     _list.allowsEmptySelection = YES;
@@ -304,22 +308,22 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
         return;
     }
     _notice.textColor = Quiet();
-    _notice.toolTip = @"Return применит условие. В списке ↓ и ↑ перемещают курсор, пробел отмечает значения.";
+    _notice.toolTip = PKL(@"Return применит условие. В списке ↓ и ↑ перемещают курсор, пробел отмечает значения.");
     if (!checks && !_search.stringValue.length) {
-        _notice.stringValue = _values->omitted  ? @"Список сокращён. Условие проверит все строки."
-                              : !_values->total ? @"Подходящих строк нет"
-                                                : @"Нажмите значение или отметьте несколько.";
+        _notice.stringValue = _values->omitted  ? PKL(@"Список сокращён. Условие проверит все строки.")
+                              : !_values->total ? PKL(@"Подходящих строк нет")
+                                                : PKL(@"Нажмите значение или отметьте несколько.");
         return;
     }
     Id count = checks ? _checkedRows : _matchCount;
     if (count == none) {
-        _notice.stringValue = @"Подсчёт строк…";
+        _notice.stringValue = PKL(@"Подсчёт строк…");
         return;
     }
-    _notice.stringValue = [NSString stringWithFormat:@"%@ из %@", Rows(count), Count(_values->total)];
+    _notice.stringValue = [NSString stringWithFormat:PKL(@"%@ из %@"), Rows(count), Count(_values->total)];
     if (_listed && _listed->omitted) {
-        _notice.toolTip = @"Список значений сокращён. Подсчёт и фильтрация учитывают все строки.";
-        _notice.stringValue = [_notice.stringValue stringByAppendingString:@"  ·  список сокращён"];
+        _notice.toolTip = PKL(@"Список значений сокращён. Подсчёт и фильтрация учитывают все строки.");
+        _notice.stringValue = [_notice.stringValue stringByAppendingString:PKL(@"  ·  список сокращён")];
     }
 }
 - (void)refresh {
@@ -455,12 +459,12 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
     box.tag = _shown[row];
     box.state = _checked.contains(e.text) ? NSControlStateValueOn : NSControlStateValueOff;
     option.tag = row;
-    option.title = e.text.empty() ? @"(пусто)" : DisplayValue(NSStr(preview(e.text, 512)));
+    option.title = e.text.empty() ? PKL(@"(пусто)") : DisplayValue(NSStr(preview(e.text, 512)));
     option.countText = Count(e.count);
     option.blank = e.text.empty();
-    option.toolTip = [NSString stringWithFormat:@"Показать только «%@» · %@", option.title, Rows(e.count)];
+    option.toolTip = [NSString stringWithFormat:PKL(@"Показать только «%@» · %@"), option.title, Rows(e.count)];
     option.accessibilityLabel = option.toolTip;
-    box.accessibilityLabel = [NSString stringWithFormat:@"Отметить «%@»", option.title];
+    box.accessibilityLabel = [NSString stringWithFormat:PKL(@"Отметить «%@»"), option.title];
     option.needsDisplay = YES;
     return cell;
 }
@@ -643,7 +647,7 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
     auto marked = [NSMutableIndexSet indexSet];
     NSMutableArray *names = [NSMutableArray array];
     if (_fixedRows)
-        [names addObject:@"Отбор строк"];
+        [names addObject:PKL(@"Отбор строк")];
     for (auto& [c, f] : _columnFilters) {
         [marked addIndex:c];
         [names addObject:[NSString stringWithFormat:@"%@  %@", NSStr(columnName(c)), caption(f)]];
@@ -656,10 +660,10 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
         [all sizeWithAttributes:@{NSFontAttributeName : Font(12, NSFontWeightSemibold)}].width < 245)
         _clearFilters.title = all;
     else
-        _clearFilters.title = [NSString stringWithFormat:@"Фильтры (%lu)", (unsigned long)names.count];
-    _clearFilters.accessibilityLabel = [NSString stringWithFormat:@"Снять фильтры. %@", all];
+        _clearFilters.title = [NSString stringWithFormat:PKL(@"Фильтры (%lu)"), (unsigned long)names.count];
+    _clearFilters.accessibilityLabel = [NSString stringWithFormat:PKL(@"Снять фильтры. %@"), all];
     _clearFilters.toolTip =
-        [NSString stringWithFormat:@"%@\nСнять все фильтры  Esc", [names componentsJoinedByString:@"\n"]];
+        [NSString stringWithFormat:PKL(@"%@\nСнять все фильтры  Esc"), [names componentsJoinedByString:@"\n"]];
     _root.needsLayout = YES;
 }
 - (void)presentQuickRows:(std::shared_ptr<const Results>)visible {
@@ -715,7 +719,7 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
     auto snapshot = _table;
     auto subset = _fixedRows;
     bool header = _header;
-    auto job = [self begin:@"Фильтрация…"];
+    auto job = [self begin:PKL(@"Фильтрация…")];
     Worker(^{
         try {
             auto rows = filtered(*snapshot, header, filters, subset, job);
@@ -742,7 +746,7 @@ static void add(NSView *parent, NSView *child, CGFloat x, CGFloat y, CGFloat w, 
                 if ([self end:job]) {
                     if (!self->_quickRows)
                         [self clearFilters:nil];
-                    Alert(self.window, @"Не удалось применить фильтр", message);
+                    Alert(self.window, PKL(@"Не удалось применить фильтр"), message);
                 }
             });
         }

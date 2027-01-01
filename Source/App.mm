@@ -64,8 +64,10 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
 
 @implementation PKApp
 - (instancetype)init {
-    if ((self = [super init]))
+    if ((self = [super init])) {
         _documents = [NSMutableArray array];
+        _csvAssociation = [PKCSVAssociation new];
+    }
     return self;
 }
 - (void)applicationWillFinishLaunching:(NSNotification *)note {
@@ -98,6 +100,10 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
 - (BOOL)applicationShouldOpenUntitledFile:(NSApplication *)sender {
     return NO;
 }
+- (void)applicationDidBecomeActive:(NSNotification *)note {
+    if (_welcome.isVisible)
+        [self refreshCSVPreference];
+}
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)flag {
     if (!flag)
         [self startScreen:nil];
@@ -110,15 +116,15 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
     [NSApp activate];
 }
 - (void)openDemo:(id)sender {
-    [self example:@"Маршруты"];
+    [self example:PKL(@"Маршруты")];
 }
 - (void)openLog:(id)sender {
-    [self example:@"Журнал"];
+    [self example:PKL(@"Журнал")];
 }
 - (void)example:(NSString *)name {
     auto url = [NSBundle.mainBundle URLForResource:name withExtension:@"csv"];
     if (!url) {
-        Alert(NSApp.keyWindow, @"Пример не найден", @"Проверьте комплектность приложения.");
+        Alert(NSApp.keyWindow, PKL(@"Пример не найден"), PKL(@"Проверьте комплектность приложения."));
         return;
     }
     [self openURL:url sample:YES];
@@ -151,8 +157,8 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
 }
 - (void)openDocument:(id)sender {
     auto panel = [NSOpenPanel openPanel];
-    panel.title = @"Открыть таблицу";
-    panel.prompt = @"Открыть";
+    panel.title = PKL(@"Открыть таблицу");
+    panel.prompt = PKL(@"Открыть");
     panel.canChooseDirectories = NO;
     panel.canChooseFiles = YES;
     panel.allowsMultipleSelection = YES;
@@ -209,7 +215,16 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
     if (self.welcome.isVisible)
         [self startScreen:nil];
 }
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    if (item.action == @selector(configureCSV:))
+        return !_csvAssociation.changing;
+    return YES;
+}
 - (void)menuNeedsUpdate:(NSMenu *)m {
+    if (m == _csvMenuItem.menu) {
+        [self refreshCSVPreference];
+        return;
+    }
     if (m != _recent)
         return;
     [m removeAllItems];
@@ -222,15 +237,15 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
     }
     if (urls.count) {
         [m addItem:NSMenuItem.separatorItem];
-        [m addItem:Item(@"Очистить список", @selector(clearHistory:), @"", self)];
+        [m addItem:Item(PKL(@"Очистить список"), @selector(clearHistory:), @"", self)];
     } else
-        [m addItem:Item(@"Нет недавних файлов", nullptr)];
+        [m addItem:Item(PKL(@"Нет недавних файлов"), nullptr)];
 }
 - (void)startScreen:(id)sender {
     [_welcome orderOut:nil];
     auto urls = [self recentURLs];
     BOOL recent = urls.count > 0;
-    NSRect frame = NSMakeRect(0, 0, recent ? 762 : 565, 478);
+    NSRect frame = NSMakeRect(0, 0, recent ? 762 : 565, 510);
     auto mask = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
                 NSWindowStyleMaskFullSizeContentView;
     _welcome = [[NSWindow alloc] initWithContentRect:frame styleMask:mask backing:NSBackingStoreBuffered defer:NO];
@@ -253,26 +268,27 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
     header.alignment = NSTextAlignmentCenter;
     header.frame = NSMakeRect(mid - 156, 184, 312, 43);
     [bg addSubview:header];
-    auto sub = Label(@"Перетащите CSV или TSV в это окно", 13, NSFontWeightRegular, Quiet());
+    auto sub = Label(PKL(@"Перетащите CSV или TSV в это окно"), 13, NSFontWeightRegular, Quiet());
     sub.alignment = NSTextAlignmentCenter;
     sub.frame = NSMakeRect(mid - 168, 233, 336, 21);
     [bg addSubview:sub];
-    auto open = Tool(@"folder", @"Открыть файл…", @"Открыть таблицу  ⌘O", self, @selector(openDocument:));
+    auto open =
+        Tool(@"folder", PKL(@"Открыть файл…"), PKL(@"Открыть таблицу  ⌘O"), self, @selector(openDocument:));
     open.primary = YES;
     open.textSize = 14;
     open.frame = NSMakeRect(mid - 114, 283, 228, 40);
     [bg addSubview:open];
-    auto blank = Tool(@"plus", @"Новая таблица", @"Создать таблицу  ⌘N", self, @selector(newDocument:));
+    auto blank = Tool(@"plus", PKL(@"Новая таблица"), PKL(@"Создать таблицу  ⌘N"), self, @selector(newDocument:));
     blank.textSize = 14;
     blank.frame = NSMakeRect(mid - 114, 335, 228, 38);
     [bg addSubview:blank];
-    auto examples = Label(@"Примеры", 11.5, NSFontWeightMedium, Quiet());
+    auto examples = Label(PKL(@"Примеры"), 11.5, NSFontWeightMedium, Quiet());
     examples.alignment = NSTextAlignmentCenter;
     examples.frame = NSMakeRect(mid - 65, 393, 130, 17);
     [bg addSubview:examples];
-    auto demo = Tool(@"tablecells", @"Маршруты", @"Попробовать поиск и массовую правку на примере", self,
+    auto demo = Tool(@"tablecells", PKL(@"Маршруты"), PKL(@"Попробовать поиск и массовую правку на примере"), self,
                      @selector(openDemo:));
-    auto log = Tool(@"doc.text", @"Журнал", @"Попробовать фильтры на примере журнала измерений", self,
+    auto log = Tool(@"doc.text", PKL(@"Журнал"), PKL(@"Попробовать фильтры на примере журнала измерений"), self,
                     @selector(openLog:));
     demo.textSize = log.textSize = 12.5;
     demo.iconSize = log.iconSize = 13;
@@ -280,8 +296,16 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
     log.frame = NSMakeRect(mid + 4, 414, 110, 31);
     [bg addSubview:demo];
     [bg addSubview:log];
+    auto defaults = Tool(nil, @"", @"", self, @selector(configureCSV:));
+    defaults.frame = NSMakeRect(mid - 149, 461, 298, 30);
+    defaults.textSize = 12;
+    defaults.iconSize = 13;
+    defaults.subtle = YES;
+    [bg addSubview:defaults];
+    _csvWelcomeButton = defaults;
+    [self refreshCSVPreference];
     if (recent) {
-        auto title = Label(@"Недавние файлы", 18, NSFontWeightSemibold);
+        auto title = Label(PKL(@"Недавние файлы"), 18, NSFontWeightSemibold);
         title.frame = NSMakeRect(384, 54, 325, 27);
         [bg addSubview:title];
         NSUInteger count = MIN(urls.count, 6);
@@ -296,8 +320,8 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
             button.representedObject = url;
             [bg addSubview:button];
         }
-        auto clear =
-            Tool(nil, @"Очистить список", @"Убрать файлы из списка недавних", self, @selector(clearHistory:));
+        auto clear = Tool(nil, PKL(@"Очистить список"), PKL(@"Убрать файлы из списка недавних"), self,
+                          @selector(clearHistory:));
         clear.subtle = YES;
         clear.textSize = 12;
         clear.frame = NSMakeRect(375, 409, 119, 31);
@@ -334,7 +358,7 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
         [d commitControls];
         if (d.busy) {
             [d.window makeKeyAndOrderFront:nil];
-            [d status:@"Дождитесь завершения операции"];
+            [d status:PKL(@"Дождитесь завершения операции")];
             return NSTerminateCancel;
         }
         if (d.dirty)
@@ -351,6 +375,7 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
 
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
+        PKConfigureLanguage();
         NSApplication *app = [NSApplication sharedApplication];
         [app setActivationPolicy:NSApplicationActivationPolicyRegular];
         __attribute__((objc_precise_lifetime)) PKApp *delegate = [PKApp new];

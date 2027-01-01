@@ -9,7 +9,7 @@ using namespace pk;
 - (void)drawRect:(NSRect)dirty {
     FillRound(self.bounds, 6, Paper());
     if (!_table || _error) {
-        auto label = _error ?: @"Читаю начало файла…";
+        auto label = _error ?: PKL(@"Читаю начало файла…");
         auto paragraph = [NSMutableParagraphStyle new];
         paragraph.lineBreakMode = NSLineBreakByWordWrapping;
         [label drawInRect:NSInsetRect(self.bounds, 14, 16)
@@ -68,14 +68,14 @@ using namespace pk;
     return picker;
 }
 - (void)common:(BOOL)input {
-    _enc = [self popup:@"Кодировка" y:1];
+    _enc = [self popup:PKL(@"Кодировка") y:1];
     for (int i = input ? 0 : 1; i < int(Encoding::Count); ++i) {
         [_enc addItemWithTitle:NSStr(name(static_cast<Encoding>(i)))];
         _enc.lastItem.tag = i;
     }
-    _separator = [self popup:@"Разделитель" y:35];
+    _separator = [self popup:PKL(@"Разделитель") y:35];
     if (input) {
-        [_separator addItemWithTitle:@"Авто"];
+        [_separator addItemWithTitle:PKL(@"Авто")];
         _separator.lastItem.tag = 0;
     }
     for (uint8_t c : {',', ';', '\t', '|', ' ', ':', '^', '~'}) {
@@ -85,9 +85,9 @@ using namespace pk;
         [_separator addItemWithTitle:s];
         _separator.lastItem.tag = c;
     }
-    [_separator addItemWithTitle:@"Другой символ…"];
+    [_separator addItemWithTitle:PKL(@"Другой символ…")];
     _separator.lastItem.tag = 254;
-    _custom = Input(@"Знак");
+    _custom = Input(PKL(@"Знак"));
     _custom.frame = NSMakeRect(425, 37, 77, 25);
     _custom.hidden = YES;
     [self addSubview:_custom];
@@ -95,27 +95,27 @@ using namespace pk;
                                            selector:@selector(changed:)
                                                name:NSControlTextDidChangeNotification
                                              object:_custom];
-    _quote = [self popup:@"Кавычки" y:69];
+    _quote = [self popup:PKL(@"Кавычки") y:69];
     if (input) {
-        [_quote addItemWithTitle:@"Авто"];
+        [_quote addItemWithTitle:PKL(@"Авто")];
         _quote.lastItem.tag = 255;
     }
-    [_quote addItemWithTitle:@"Двойные   \""];
+    [_quote addItemWithTitle:PKL(@"Двойные   \"")];
     _quote.lastItem.tag = '"';
-    [_quote addItemWithTitle:@"Одинарные   '"];
+    [_quote addItemWithTitle:PKL(@"Одинарные   '")];
     _quote.lastItem.tag = 39;
-    [_quote addItemWithTitle:@"Без кавычек"];
+    [_quote addItemWithTitle:PKL(@"Без кавычек")];
     _quote.lastItem.tag = 0;
 }
 - (instancetype)initRead:(NSURL *)url {
     if ((self = [super initWithFrame:NSMakeRect(0, 0, 520, 292)])) {
         _url = url;
         [self common:YES];
-        _directive = Check(@"Распознавать служебную первую строку sep=", self, @selector(changed:));
+        _directive = Check(PKL(@"Распознавать служебную первую строку sep="), self, @selector(changed:));
         _directive.state = NSControlStateValueOn;
         _directive.frame = NSMakeRect(142, 104, 371, 22);
         [self addSubview:_directive];
-        _hint = Label(@"Предпросмотр", 12, NSFontWeightMedium, Quiet());
+        _hint = Label(PKL(@"Предпросмотр"), 12, NSFontWeightMedium, Quiet());
         _hint.frame = NSMakeRect(0, 137, 520, 20);
         [self addSubview:_hint];
         _preview = [[PKPreview alloc] initWithFrame:NSMakeRect(0, 163, 520, 125)];
@@ -134,23 +134,23 @@ using namespace pk;
             _custom.stringValue = [NSString stringWithFormat:@"%c", format.separator];
         }
         [_quote selectItemWithTag:format.quote];
-        _ending = [self popup:@"Конец строки" y:103];
-        [_ending addItemWithTitle:@"Как в файле"];
+        _ending = [self popup:PKL(@"Конец строки") y:103];
+        [_ending addItemWithTitle:PKL(@"Как в файле")];
         _ending.lastItem.tag = -1;
         for (auto line : {EOL::LF, EOL::CRLF, EOL::CR}) {
-            [_ending addItemWithTitle:line == EOL::LF     ? @"LF — macOS и Linux"
+            [_ending addItemWithTitle:line == EOL::LF     ? PKL(@"LF — macOS и Linux")
                                       : line == EOL::CRLF ? @"CRLF — Windows"
-                                                          : @"CR — старые Mac"];
+                                                          : PKL(@"CR — старые Mac")];
             _ending.lastItem.tag = NSInteger(line);
         }
         [_ending selectItemWithTag:normalize ? NSInteger(format.line) : -1];
-        _bom = Check(@"Добавить BOM", self, @selector(changed:));
+        _bom = Check(PKL(@"Добавить BOM"), self, @selector(changed:));
         _bom.frame = NSMakeRect(143, 140, 154, 22);
         _bom.state = format.bom;
-        _last = Check(@"Завершить переносом", self, @selector(changed:));
+        _last = Check(PKL(@"Завершить переносом"), self, @selector(changed:));
         _last.frame = NSMakeRect(303, 140, 204, 22);
         _last.state = format.finalEOL;
-        _directive = Check(@"Указать разделитель первой строкой (sep=)", self, @selector(changed:));
+        _directive = Check(PKL(@"Указать разделитель первой строкой (sep=)"), self, @selector(changed:));
         _directive.frame = NSMakeRect(143, 170, 365, 22);
         _directive.state = format.directive;
         [self addSubview:_bom];
@@ -198,15 +198,15 @@ using namespace pk;
 }
 - (NSString *)issue {
     if (_separator.selectedTag == 254 && ![self sep])
-        return @"Введите один печатный символ ASCII в качестве разделителя.";
+        return PKL(@"Введите один печатный символ ASCII в качестве разделителя.");
     if ([self sep] && [self sep] == _quote.selectedTag)
-        return @"Разделитель и кавычки должны отличаться.";
+        return PKL(@"Разделитель и кавычки должны отличаться.");
     return nil;
 }
 - (BOOL)valid:(NSWindow *)window {
     auto msg = [self issue];
     if (msg) {
-        Alert(window, @"Проверьте параметры CSV", msg);
+        Alert(window, PKL(@"Проверьте параметры CSV"), msg);
         return NO;
     }
     return YES;
@@ -258,11 +258,12 @@ using namespace pk;
             s->_preview.needsDisplay = YES;
             if (doc) {
                 auto& f = doc->output;
-                s->_hint.stringValue = [NSString
-                    stringWithFormat:@"Первые строки   ·   %@   ·   %@   ·   %@   ·   %@", NSStr(name(f.encoding)),
-                                     SepName(f.separator), NSStr(name(f.line)), Columns(doc->width())];
+                s->_hint.stringValue =
+                    [NSString stringWithFormat:PKL(@"Первые строки   ·   %@   ·   %@   ·   %@   ·   %@"),
+                                               NSStr(name(f.encoding)), SepName(f.separator), NSStr(name(f.line)),
+                                               Columns(doc->width())];
             } else
-                s->_hint.stringValue = @"Предпросмотр недоступен";
+                s->_hint.stringValue = PKL(@"Предпросмотр недоступен");
         });
     });
 }

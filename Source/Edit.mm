@@ -33,7 +33,7 @@ struct VisibleSelection {
     if (_grid.filtered)
         [self clearFilters:nil];
     auto s = Selection::cell(row - start, col);
-    [self mutate:@"Вставка строки" select:s change:[=](Table& t) { t.addRows(row); }];
+    [self mutate:PKAction(@"Вставка строки") select:s change:[=](Table& t) { t.addRows(row); }];
     [_grid select:s reveal:YES];
     [self focusGrid];
 }
@@ -51,7 +51,7 @@ struct VisibleSelection {
     if (_grid.filtered)
         [self clearFilters:nil];
     auto sel = Selection::cell(_grid.selection.row, c);
-    [self mutate:@"Вставка столбца" select:sel change:[=](Table& t) { t.addColumns(c); }];
+    [self mutate:PKAction(@"Вставка столбца") select:sel change:[=](Table& t) { t.addColumns(c); }];
     [_grid select:sel reveal:YES];
     [self focusGrid];
 }
@@ -90,7 +90,7 @@ struct VisibleSelection {
         if (t.height() == 1 && selection.first)
             t.addRows(1);
     };
-    [self mutate:@"Удаление строк" select:next change:change];
+    [self mutate:PKAction(@"Удаление строк") select:next change:change];
     [self focusGrid];
 }
 - (void)removeColumns:(id)sender {
@@ -98,7 +98,7 @@ struct VisibleSelection {
     if (!_table || _busy)
         return;
     auto s = _grid.selection;
-    [self mutate:@"Удаление столбцов"
+    [self mutate:PKAction(@"Удаление столбцов")
           select:Selection::cell(s.row, s.left())
           change:[=](Table& t) { t.removeColumns(s.left(), s.width()); }];
     [self focusGrid];
@@ -130,7 +130,7 @@ struct VisibleSelection {
     };
     if (_grid.filtered)
         [self clearFilters:nil];
-    [self asyncChange:@"Дублирование строк" select:Selection::cell(at - v.first, s.col) build:build];
+    [self asyncChange:PKAction(@"Дублирование строк") select:Selection::cell(at - v.first, s.col) build:build];
 }
 - (void)shiftCells:(BOOL)insert {
     [self commitControls];
@@ -138,7 +138,7 @@ struct VisibleSelection {
         return;
     auto sel = [self visibleSelection];
     auto s = sel.s;
-    NSString *name = insert ? @"Вставка ячеек" : @"Удаление ячеек";
+    NSString *name = insert ? PKAction(@"Вставка ячеек") : PKAction(@"Удаление ячеек");
     auto change = [=](Table& t, const Cancel& stop) {
         for (Id i = s.top(); i <= s.bottom(); ++i) {
             if ((i & 255) == 0)
@@ -213,12 +213,12 @@ struct VisibleSelection {
 }
 - (void)clearCells:(id)sender {
     [self commitControls];
-    [self fill:string {} name:@"Очистка ячеек"];
+    [self fill:string {} name:PKAction(@"Очистка ячеек")];
 }
 - (void)fillDown:(id)sender {
     [self commitControls];
     if (_grid.selection.height() > 1)
-        [self fill:std::nullopt name:@"Заполнение вниз"];
+        [self fill:std::nullopt name:PKAction(@"Заполнение вниз")];
 }
 - (void)selectAll:(id)sender {
     [_grid selectAll:nil];
@@ -277,22 +277,22 @@ struct VisibleSelection {
             [p setString:text forType:NSStr(customType)];
         if (cut) {
             if (v.result != self.grid.visibleRows) {
-                [self status:@"Фильтр изменился. Данные скопированы без удаления."];
+                [self status:PKL(@"Фильтр изменился. Данные скопированы без удаления.")];
                 return;
             }
             [self.grid select:s reveal:NO];
             [self clearCells:nil];
         } else
-            [self status:[NSString stringWithFormat:@"Скопировано ячеек — %@", Count(s.count())]];
+            [self status:[NSString stringWithFormat:PKL(@"Скопировано ячеек — %@"), Count(s.count())]];
     };
     if (s.count() <= 12000) {
         try {
             done(NSStr(build({})));
         } catch (const std::exception& e) {
-            Alert(self.window, @"Ошибка копирования", NSStr(e.what()));
+            Alert(self.window, PKL(@"Ошибка копирования"), NSStr(e.what()));
         }
     } else {
-        auto token = [self begin:@"Копирование…"];
+        auto token = [self begin:PKL(@"Копирование…")];
         Worker(^{
             try {
                 NSString *text = NSStr(build(token));
@@ -308,7 +308,7 @@ struct VisibleSelection {
                 NSString *msg = NSStr(e.what());
                 Main(^{
                     if ([self end:token])
-                        Alert(self.window, @"Ошибка копирования", msg);
+                        Alert(self.window, PKL(@"Ошибка копирования"), msg);
                 });
             }
         });
@@ -343,7 +343,7 @@ struct VisibleSelection {
     if (!csv && !internal &&
         [text rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"\t\n\r"]].location ==
             NSNotFound) {
-        [self fill:UTF(text) name:@"Вставка"];
+        [self fill:UTF(text) name:PKAction(@"Вставка из буфера")];
         return;
     }
     auto v = [self visibleSelection];
@@ -366,7 +366,7 @@ struct VisibleSelection {
             out.paste(v.row(s.top()), s.left(), data, stop);
         else {
             if (s.top() + data.height() > v.result->rows.size())
-                throw std::runtime_error("Отключите фильтр или выберите меньше строк для вставки.");
+                throw std::runtime_error(pk::tr("Отключите фильтр или выберите меньше строк для вставки."));
             if (s.left() + data.width() > out.width())
                 out.addColumns(out.width(), s.left() + data.width() - out.width(), true);
             Reader rd(data);
@@ -382,13 +382,13 @@ struct VisibleSelection {
         return out;
     };
     if (text.length > 100000 || s.count() > 12000)
-        [self asyncChange:@"Вставка" select:initial build:build];
+        [self asyncChange:PKAction(@"Вставка из буфера") select:initial build:build];
     else {
         try {
             auto fresh = std::make_shared<Table>(build(*_table, {}));
-            [self apply:fresh action:@"Вставка" select:initial];
+            [self apply:fresh action:PKAction(@"Вставка из буфера") select:initial];
         } catch (const std::exception& e) {
-            Alert(self.window, @"Не удалось вставить данные", NSStr(e.what()));
+            Alert(self.window, PKL(@"Не удалось вставить данные"), NSStr(e.what()));
         }
     }
 }
@@ -397,7 +397,7 @@ struct VisibleSelection {
     if (!_table || _busy || !_grid.rowCount)
         return;
     Id col = _grid.selection.col, skip = _header ? 1 : 0;
-    [self asyncChange:@"Сортировка строк"
+    [self asyncChange:PKAction(@"Сортировка строк")
                select:Selection::cell(0, col)
                 build:[=](const Table& t, const Cancel& stop) { return sorted(t, col, ascending, skip, stop); }];
 }
@@ -416,7 +416,7 @@ struct VisibleSelection {
     [self commitControls];
     auto alert = [NSAlert new];
     alert.messageText = title;
-    alert.informativeText = @"Enter добавляет новую строку. Нажмите ⌘Enter, чтобы применить изменения.";
+    alert.informativeText = PKL(@"Enter добавляет новую строку. Нажмите ⌘Enter, чтобы применить изменения.");
     auto sv = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 530, 215)];
     sv.borderType = NSBezelBorder;
     sv.hasVerticalScroller = YES;
@@ -442,10 +442,10 @@ struct VisibleSelection {
     text.string = NSStr(_table->cell(r, c));
     sv.documentView = text;
     alert.accessoryView = sv;
-    auto ok = [alert addButtonWithTitle:@"Применить"];
+    auto ok = [alert addButtonWithTitle:PKL(@"Применить")];
     ok.keyEquivalent = @"\r";
     ok.keyEquivalentModifierMask = NSEventModifierFlagCommand;
-    [alert addButtonWithTitle:@"Отмена"];
+    [alert addButtonWithTitle:PKL(@"Отмена")];
     [alert beginSheetModalForWindow:self.window
                   completionHandler:^(NSModalResponse response) {
                       if (response == NSAlertFirstButtonReturn)
@@ -469,80 +469,90 @@ struct VisibleSelection {
     Id r = [_grid physical:_grid.selection.row], c = _grid.selection.col;
     [self showTextForRow:r
                      col:c
-                   title:[NSString stringWithFormat:@"Ячейка %@%u", NSStr(columnName(c)), r + (_header ? 0 : 1)]];
+                   title:[NSString
+                             stringWithFormat:PKL(@"Ячейка %@%u"), NSStr(columnName(c)), r + (_header ? 0 : 1)]];
 }
 - (void)renameColumn:(id)sender {
     if (!_header || !_table)
         return;
     Id c = _grid.selection.col;
-    [self showTextForRow:0 col:c title:[NSString stringWithFormat:@"Заголовок столбца %@", NSStr(columnName(c))]];
+    [self showTextForRow:0
+                     col:c
+                   title:[NSString stringWithFormat:PKL(@"Заголовок столбца %@"), NSStr(columnName(c))]];
 }
 - (void)showInsert:(id)sender {
     auto m = [NSMenu new];
-    [m addItem:MenuIcon(@"Строку выше", @selector(rowAbove:), @"rectangle.topthird.inset.filled", self)];
-    [m addItem:MenuIcon(@"Строку ниже", @selector(rowBelow:), @"rectangle.bottomthird.inset.filled", self)];
+    [m addItem:MenuIcon(PKL(@"Строку выше"), @selector(rowAbove:), @"rectangle.topthird.inset.filled", self)];
+    [m addItem:MenuIcon(PKL(@"Строку ниже"), @selector(rowBelow:), @"rectangle.bottomthird.inset.filled", self)];
     [m addItem:NSMenuItem.separatorItem];
-    [m addItem:MenuIcon(@"Столбец слева", @selector(columnLeft:), @"rectangle.leftthird.inset.filled", self)];
-    [m addItem:MenuIcon(@"Столбец справа", @selector(columnRight:), @"rectangle.rightthird.inset.filled", self)];
+    [m addItem:MenuIcon(PKL(@"Столбец слева"), @selector(columnLeft:), @"rectangle.leftthird.inset.filled", self)];
+    [m addItem:MenuIcon(PKL(@"Столбец справа"), @selector(columnRight:), @"rectangle.rightthird.inset.filled",
+                        self)];
     [m addItem:NSMenuItem.separatorItem];
-    [m addItem:MenuIcon(@"Ячейки со сдвигом вправо", @selector(insertCells:), @"arrow.right.to.line", self)];
+    [m addItem:MenuIcon(PKL(@"Ячейки со сдвигом вправо"), @selector(insertCells:), @"arrow.right.to.line", self)];
     [m popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSHeight(_insert.bounds) + 3) inView:_insert];
 }
 - (void)addSortItems:(NSMenu *)m {
-    [m addItem:MenuIcon(@"По возрастанию", @selector(sortAscending:), @"arrow.up", self)];
-    [m addItem:MenuIcon(@"По убыванию", @selector(sortDescending:), @"arrow.down", self)];
+    [m addItem:MenuIcon(PKL(@"По возрастанию"), @selector(sortAscending:), @"arrow.up", self)];
+    [m addItem:MenuIcon(PKL(@"По убыванию"), @selector(sortDescending:), @"arrow.down", self)];
 }
 - (NSMenu *)menuForArea:(GridArea)part {
     auto m = [NSMenu new];
     if (part == GridArea::Columns) {
-        [m addItem:MenuIcon(@"Фильтр…", @selector(filterCurrentColumn:), @"line.3.horizontal.decrease", self)];
-        [m addItem:MenuIcon(@"Значения столбца…", @selector(inspectColumn:), @"list.number", self)];
-        [m addItem:MenuIcon(@"Искать в этом столбце…", @selector(findInColumn:), @"magnifyingglass", self)];
+        [m addItem:MenuIcon(PKL(@"Фильтр…"), @selector(filterCurrentColumn:), @"line.3.horizontal.decrease",
+                            self)];
+        [m addItem:MenuIcon(PKL(@"Значения столбца…"), @selector(inspectColumn:), @"list.number", self)];
+        [m addItem:MenuIcon(PKL(@"Искать в этом столбце…"), @selector(findInColumn:), @"magnifyingglass", self)];
         if (_header)
-            [m addItem:MenuIcon(@"Изменить заголовок…", @selector(renameColumn:), @"pencil", self)];
-        [m addItem:MenuIcon(@"Подобрать ширину", @selector(autoSizeColumn:), @"arrow.left.and.right", self)];
+            [m addItem:MenuIcon(PKL(@"Изменить заголовок…"), @selector(renameColumn:), @"pencil", self)];
+        [m addItem:MenuIcon(PKL(@"Подобрать ширину"), @selector(autoSizeColumn:), @"arrow.left.and.right", self)];
         [m addItem:NSMenuItem.separatorItem];
         [self addSortItems:m];
         [m addItem:NSMenuItem.separatorItem];
     }
     if (part != GridArea::Corner) {
-        [m addItem:MenuIcon(@"Массовая правка…", @selector(openStudio:), @"wand.and.stars", self)];
+        [m addItem:MenuIcon(PKL(@"Массовая правка…"), @selector(openStudio:), @"wand.and.stars", self)];
         [m addItem:NSMenuItem.separatorItem];
     }
     if (part == GridArea::Cells) {
-        [m addItem:MenuIcon(@"Редактировать ячейку…", @selector(openCellSheet:), @"square.and.pencil", self)];
-        [m addItem:MenuIcon(@"Найти такое же значение", @selector(findSelection:), @"magnifyingglass", self)];
-        [m addItem:MenuIcon(@"Фильтр по этому значению", @selector(filterValue:),
+        [m addItem:MenuIcon(PKL(@"Редактировать ячейку…"), @selector(openCellSheet:), @"square.and.pencil", self)];
+        [m addItem:MenuIcon(PKL(@"Найти такое же значение"), @selector(findSelection:), @"magnifyingglass", self)];
+        [m addItem:MenuIcon(PKL(@"Фильтр по этому значению"), @selector(filterValue:),
                             @"line.3.horizontal.decrease.circle", self)];
         if (_grid.filtered)
-            [m addItem:MenuIcon(@"Снять фильтры", @selector(clearFilters:), @"xmark.circle", self)];
+            [m addItem:MenuIcon(PKL(@"Снять фильтры"), @selector(clearFilters:), @"xmark.circle", self)];
         [m addItem:NSMenuItem.separatorItem];
     }
-    [m addItem:MenuIcon(@"Вырезать", @selector(cut:), @"scissors", self)];
-    [m addItem:MenuIcon(@"Копировать", @selector(copy:), @"doc.on.doc", self)];
-    [m addItem:MenuIcon(@"Вставить", @selector(paste:), @"doc.on.clipboard", self)];
-    [m addItem:MenuIcon(@"Очистить содержимое", @selector(clearCells:), @"delete.left", self)];
+    [m addItem:MenuIcon(PKL(@"Вырезать"), @selector(cut:), @"scissors", self)];
+    [m addItem:MenuIcon(PKL(@"Копировать"), @selector(copy:), @"doc.on.doc", self)];
+    [m addItem:MenuIcon(PKL(@"Вставить"), @selector(paste:), @"doc.on.clipboard", self)];
+    [m addItem:MenuIcon(PKL(@"Очистить содержимое"), @selector(clearCells:), @"delete.left", self)];
     [m addItem:NSMenuItem.separatorItem];
     if (part == GridArea::Cells) {
-        [m addItem:MenuIcon(@"Вставить ячейки со сдвигом вправо", @selector(insertCells:), @"arrow.right", self)];
-        [m addItem:MenuIcon(@"Удалить ячейки со сдвигом влево", @selector(removeCells:), @"arrow.left", self)];
+        [m addItem:MenuIcon(PKL(@"Вставить ячейки со сдвигом вправо"), @selector(insertCells:), @"arrow.right",
+                            self)];
+        [m addItem:MenuIcon(PKL(@"Удалить ячейки со сдвигом влево"), @selector(removeCells:), @"arrow.left",
+                            self)];
         [m addItem:NSMenuItem.separatorItem];
     }
     if (part != GridArea::Columns) {
-        [m addItem:MenuIcon(@"Строка выше", @selector(rowAbove:), @"rectangle.topthird.inset.filled", self)];
-        [m addItem:MenuIcon(@"Строка ниже", @selector(rowBelow:), @"rectangle.bottomthird.inset.filled", self)];
+        [m addItem:MenuIcon(PKL(@"Строка выше"), @selector(rowAbove:), @"rectangle.topthird.inset.filled", self)];
+        [m addItem:MenuIcon(PKL(@"Строка ниже"), @selector(rowBelow:), @"rectangle.bottomthird.inset.filled",
+                            self)];
         if (part == GridArea::Rows)
-            [m addItem:MenuIcon(@"Дублировать строки", @selector(duplicateRows:), @"plus.square.on.square", self)];
-        [m addItem:MenuIcon(_grid.selection.height() > 1 ? @"Удалить строки" : @"Удалить строку",
+            [m addItem:MenuIcon(PKL(@"Дублировать строки"), @selector(duplicateRows:), @"plus.square.on.square",
+                                self)];
+        [m addItem:MenuIcon(_grid.selection.height() > 1 ? PKL(@"Удалить строки") : PKL(@"Удалить строку"),
                             @selector(removeRows:), @"trash", self)];
     }
     if (part != GridArea::Rows) {
         if (part != GridArea::Columns)
             [m addItem:NSMenuItem.separatorItem];
-        [m addItem:MenuIcon(@"Столбец слева", @selector(columnLeft:), @"rectangle.leftthird.inset.filled", self)];
-        [m addItem:MenuIcon(@"Столбец справа", @selector(columnRight:), @"rectangle.rightthird.inset.filled",
+        [m addItem:MenuIcon(PKL(@"Столбец слева"), @selector(columnLeft:), @"rectangle.leftthird.inset.filled",
                             self)];
-        [m addItem:MenuIcon(_grid.selection.width() > 1 ? @"Удалить столбцы" : @"Удалить столбец",
+        [m addItem:MenuIcon(PKL(@"Столбец справа"), @selector(columnRight:), @"rectangle.rightthird.inset.filled",
+                            self)];
+        [m addItem:MenuIcon(_grid.selection.width() > 1 ? PKL(@"Удалить столбцы") : PKL(@"Удалить столбец"),
                             @selector(removeColumns:), @"trash", self)];
     }
     return m;
@@ -560,9 +570,10 @@ struct VisibleSelection {
             return undo ? mgr.canUndo : mgr.canRedo;
         }
         auto& stack = undo ? _undo : _redo;
-        NSString *verb = undo ? @"Отменить" : @"Повторить";
-        item.title =
-            stack.empty() ? verb : [NSString stringWithFormat:@"%@ «%@»", verb, NSStr(stack.back().action)];
+        NSString *verb = undo ? PKL(@"Отменить") : PKL(@"Повторить");
+        item.title = stack.empty()
+                         ? verb
+                         : [NSString stringWithFormat:PKL(@"%@ «%@»"), verb, PKL(NSStr(stack.back().action))];
         return !stack.empty();
     }
     if (a == @selector(changeHeader:)) {

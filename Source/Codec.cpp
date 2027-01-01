@@ -12,7 +12,7 @@ const char *name(Encoding e) {
     constexpr const char *names[] = {"Авто",         "UTF-8",        "Windows-1251", "UTF-16 LE",  "UTF-16 BE",
                                      "Windows-1252", "KOI8-R",       "DOS-866",      "ISO-8859-1", "UTF-32 LE",
                                      "UTF-32 BE",    "Mac Cyrillic", "Shift JIS",    "GB18030"};
-    return names[static_cast<int>(e)];
+    return e == Encoding::Auto ? pk::tr(names[0]) : names[static_cast<int>(e)];
 }
 const char *name(EOL line) {
     return line == EOL::LF ? "LF" : line == EOL::CRLF ? "CRLF" : "CR";
@@ -50,7 +50,7 @@ struct Converter {
     iconv_t handle;
     Converter(Encoding from, Encoding to) : handle(iconv_open(code(to), code(from))) {
         if (handle == (iconv_t)-1)
-            throw std::runtime_error("Система не поддерживает выбранную кодировку.");
+            throw std::runtime_error(pk::tr("Система не поддерживает выбранную кодировку."));
         int yes = 1, no = 0;
         iconvctl(handle, ICONV_SET_ILSEQ_INVALID, &yes);
         iconvctl(handle, ICONV_SET_TRANSLITERATE, &no);
@@ -78,10 +78,12 @@ static string convert(View data, Encoding from, Encoding to) {
         if (count != 0) {
             if (from == Encoding::UTF8)
                 throw std::runtime_error(
-                    string("В ") + name(to) +
-                    " нельзя записать часть символов. Выберите UTF-8. Исходный файл сохранён без изменений.");
-            throw std::runtime_error(string("Некорректные данные для ") + name(from) + " около байта " +
-                                     std::to_string(data.size() - left + 1) + ". Выберите другую кодировку.");
+                    string(pk::tr("В ")) + name(to) +
+                    pk::tr(
+                        " нельзя записать часть символов. Выберите UTF-8. Исходный файл сохранён без изменений."));
+            throw std::runtime_error(string(pk::tr("Некорректные данные для ")) + name(from) +
+                                     pk::tr(" около байта ") + std::to_string(data.size() - left + 1) +
+                                     pk::tr(". Выберите другую кодировку."));
         }
     }
     out.resize(used);
@@ -188,9 +190,10 @@ static string transcode(View data, Encoding from, Encoding to) {
         if (job.trap || job.count > job.capacity) {
             if (!decoding)
                 throw std::runtime_error(
-                    string("В ") + name(to) +
-                    " нельзя записать часть символов. Выберите UTF-8. Исходный файл не изменён.");
-            throw std::runtime_error(string("Некорректные данные для ") + name(from) + ". Проверьте кодировку.");
+                    string(pk::tr("В ")) + name(to) +
+                    pk::tr(" нельзя записать часть символов. Выберите UTF-8. Исходный файл не изменён."));
+            throw std::runtime_error(string(pk::tr("Некорректные данные для ")) + name(from) +
+                                     pk::tr(". Проверьте кодировку."));
         }
         size += job.count;
     }
@@ -350,7 +353,7 @@ void decode(Source& source, Encoding request) {
         enc = guess(data);
     else if (enc == Encoding::UTF8 && !pk_utf8(bytes(data), data.size())) {
         checkBlood();
-        throw std::runtime_error("Файл содержит недопустимые байты UTF-8. Выберите другую кодировку.");
+        throw std::runtime_error(pk::tr("Файл содержит недопустимые байты UTF-8. Выберите другую кодировку."));
     }
     if (enc != Encoding::UTF8) {
         auto converted = std::make_shared<const string>(transcode(data, enc, Encoding::UTF8));
@@ -358,8 +361,8 @@ void decode(Source& source, Encoding request) {
         source.backing = std::move(converted);
     }
     if (data.find('\0') != string::npos)
-        throw std::runtime_error(
-            "В тексте есть нулевые байты. Проверьте кодировку и убедитесь, что это текстовый файл CSV или TSV.");
+        throw std::runtime_error(pk::tr(
+            "В тексте есть нулевые байты. Проверьте кодировку и убедитесь, что это текстовый файл CSV или TSV."));
     f.encoding = enc;
 }
 void encode(string& data, const Format& f) {
@@ -368,8 +371,8 @@ void encode(string& data, const Format& f) {
         // Some system converters substitute a character even in strict mode.
         // Never allow such a substitution to damage the user's document.
         if (transcode(encoded, f.encoding, Encoding::UTF8) != data)
-            throw std::runtime_error(string("Часть символов изменится при записи в ") + name(f.encoding) +
-                                     ". Выберите UTF-8.");
+            throw std::runtime_error(string(pk::tr("Часть символов изменится при записи в ")) + name(f.encoding) +
+                                     pk::tr(". Выберите UTF-8."));
         data.swap(encoded);
     }
     if (f.bom && hasBOM(f.encoding))

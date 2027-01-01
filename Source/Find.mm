@@ -8,12 +8,12 @@ using namespace pk;
     _needsScope = NO;
     NSInteger old = _scope.selectedItem ? _scope.selectedTag : -1;
     [_scope removeAllItems];
-    [_scope addItemWithTitle:@"Все столбцы"];
+    [_scope addItemWithTitle:PKL(@"Все столбцы")];
     _scope.lastItem.tag = -1;
     Id n = _table->width();
     BOOL compact = n > 8;
     if (compact) {
-        [_scope addItemWithTitle:@"Текущий столбец"];
+        [_scope addItemWithTitle:PKL(@"Текущий столбец")];
         _scope.lastItem.tag = -2;
     }
     Id start = compact ? (old >= 0 && old < n ? Id(old) : n) : 0;
@@ -81,7 +81,7 @@ using namespace pk;
     auto raw = _table->cell(r, c);
     if (raw.size() > 65536) {
         [self findInColumn:nil];
-        [self status:@"Введите часть текста для поиска в длинной ячейке"];
+        [self status:PKL(@"Введите часть текста для поиска в длинной ячейке")];
         return;
     }
     NSString *value = NSStr(raw);
@@ -148,7 +148,7 @@ using namespace pk;
     _regex.selected = NO;
     _whole.selected = NO;
     _matchCase.selected = NO;
-    _newText.placeholderString = @"Новый текст";
+    _newText.placeholderString = PKL(@"Новый текст");
     [_grid setResults:nullptr filter:NO within:_quickRows];
     [_scope selectItemAtIndex:0];
     [self arrange:_root.bounds.size];
@@ -164,7 +164,7 @@ using namespace pk;
         Id c = _grid.selection.col;
         [self useColumn:c];
     }
-    _newText.placeholderString = _regex.selected ? @"Новый текст или группы $1, $2…" : @"Новый текст";
+    _newText.placeholderString = _regex.selected ? PKL(@"Новый текст или группы $1, $2…") : PKL(@"Новый текст");
     [self refreshFind:YES];
 }
 - (void)filterResults:(id)sender {
@@ -259,7 +259,7 @@ using namespace pk;
         return;
     _found.textColor = Quiet();
     if (_waitingFind) {
-        _found.stringValue = @"Поиск…";
+        _found.stringValue = PKL(@"Поиск…");
         return;
     }
     if (_found.toolTip.length) {
@@ -272,7 +272,7 @@ using namespace pk;
         return;
     }
     if (!hasHits) {
-        _found.stringValue = @"Нет совпадений";
+        _found.stringValue = PKL(@"Нет совпадений");
         return;
     }
     auto& cells = _results->cells;
@@ -280,9 +280,9 @@ using namespace pk;
     auto it = std::lower_bound(cells.begin(), cells.end(), key);
     if (it != cells.end() && *it == key)
         _found.stringValue =
-            [NSString stringWithFormat:@"%@ из %@", Count(it - cells.begin() + 1), Count(cells.size())];
+            [NSString stringWithFormat:PKL(@"%@ из %@"), Count(it - cells.begin() + 1), Count(cells.size())];
     else
-        _found.stringValue = [NSString stringWithFormat:@"Ячеек — %@", Count(cells.size())];
+        _found.stringValue = [NSString stringWithFormat:PKL(@"Ячеек — %@"), Count(cells.size())];
 }
 - (void)step:(BOOL)forward {
     if (!_isFind) {
@@ -335,7 +335,7 @@ using namespace pk;
         [self editValue:NSStr(val) row:r col:c];
         [_grid selectPhysical:rowOf(next) column:colOf(next)];
     } catch (const std::exception& e) {
-        Alert(self.window, @"Не удалось выполнить замену", NSStr(e.what()));
+        Alert(self.window, PKL(@"Не удалось выполнить замену"), NSStr(e.what()));
     }
 }
 - (void)replaceAll:(id)sender {
@@ -351,16 +351,17 @@ using namespace pk;
     };
     Selection sel =
         Selection::cell(rowOf(result->cells.front()) - (_header ? 1 : 0), colOf(result->cells.front()));
-    NSString *title = [NSString stringWithFormat:@"Заменить текст в ячейках (%@)?", Count(result->cells.size())];
+    NSString *title =
+        [NSString stringWithFormat:PKL(@"Заменить текст в ячейках (%@)?"), Count(result->cells.size())];
     void (^run)(void) = ^{
         if (self->_results != result)
             return;
-        [self asyncChange:@"Заменить все" select:sel build:build];
+        [self asyncChange:PKAction(@"Заменить все") select:sel build:build];
     };
     if (result->cells.size() > 1)
         Confirm(self.window, title,
-                @"Заменятся все вхождения в найденных ячейках. Операцию можно отменить одним нажатием ⌘Z.",
-                @"Заменить все", run);
+                PKL(@"Заменятся все вхождения в найденных ячейках. Операцию можно отменить одним нажатием ⌘Z."),
+                PKL(@"Заменить все"), run);
     else
         run();
 }

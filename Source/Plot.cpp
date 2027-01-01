@@ -27,7 +27,7 @@ bool axisValue(Reader& rd, Id row, Id c, double& out, bool& date) {
 // refers back to the real row even when the displayed path is decimated.
 Plot plot(const Table& t, const Fields& rows, Id x, Id y, bool gps, size_t buckets, const Cancel& cancel) {
     if ((x != none && x >= t.width()) || y >= t.width() || (gps && x == none))
-        throw std::runtime_error("Проверьте оси графика.");
+        throw std::runtime_error(pk::tr("Проверьте оси графика."));
     Reader rd(t);
     Plot out;
     buckets = std::clamp<size_t>(buckets, 16, 32768);
@@ -97,7 +97,7 @@ Plot plot(const Table& t, const Fields& rows, Id x, Id y, bool gps, size_t bucke
 }
 Fields timeRange(const Table& t, const Fields& rows, Id x, double a, double b, const Cancel& cancel) {
     if (x != none && x >= t.width())
-        throw std::runtime_error("Нет оси времени.");
+        throw std::runtime_error(pk::tr("Нет оси времени."));
     Reader rd(t);
     Fields result;
     bool date = false;

@@ -1,5 +1,6 @@
 #pragma once
 #include "bloodCSVCore.h"
+#include "Language.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -51,7 +52,7 @@ inline uint8_t *storage(string& s) {
 }
 inline void checkBlood() {
     if (blood_last_trap_code())
-        throw std::runtime_error("Ошибка ядра Blood. Операция прервана.");
+        throw std::runtime_error(pk::tr("Ошибка ядра Blood. Операция прервана."));
 }
 
 struct Cancelled {};
@@ -254,7 +255,8 @@ std::optional<Id> columnIndex(View letters);
 // spans and original line breaks of untouched cells whenever possible.
 void appendEncoded(string& dst, View value, const Format& format, bool force = false);
 string serialize(const Table&, const Cancel& cancel = {});
-Stamp writeAtomic(View bytes, const string& path, std::optional<Stamp> expected, const Cancel& cancel = {});
+Stamp writeAtomic(View bytes, const string& path, std::optional<Stamp> expected, const Cancel& cancel = {},
+                  const string& stagingFolder = {});
 Stamp save(const Table& table, const string& path, std::optional<Stamp> expected = {}, const Cancel& cancel = {});
 struct Conflict : std::runtime_error {
     using std::runtime_error::runtime_error;

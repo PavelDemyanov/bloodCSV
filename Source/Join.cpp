@@ -50,7 +50,7 @@ struct CopyFields {
             if (dest == none) {
                 dest = Id(t.width() + p.added.size());
                 auto name = p.refHeader ? p.ref->cell(0, source) : string();
-                p.added.push_back(name.empty() ? "Данные " + columnName(source) : name);
+                p.added.push_back(name.empty() ? pk::tr("Данные ") + columnName(source) : name);
             }
             map.emplace_back(dest, source);
         }
@@ -79,7 +79,7 @@ struct CopyFields {
             p.put(d, dest, value);
         }
         p.finish(d, d.count ? Kind::Change : Kind::Match,
-                 p.skippedEmpty != skipped ? "Пропущено пустое значение" : "");
+                 p.skippedEmpty != skipped ? pk::tr("Пропущено пустое значение") : "");
     }
 };
 } // namespace
@@ -100,7 +100,7 @@ void group(Plan& p, const Rule& rule, const Cancel& stop) {
             poll(stop);
         Id r = p.matched[j];
         if (!key(rd, r, rule.keys, text)) {
-            p.problem(r, "Пустой ключ");
+            p.problem(r, pk::tr("Пустой ключ"));
             continue;
         }
         auto [it, ok] = index.try_emplace(std::move(text), Chain{j, j});
@@ -112,7 +112,7 @@ void group(Plan& p, const Rule& rule, const Cancel& stop) {
     auto style = rule.get("style", "first");
     bool merge = rule.flag("merge"), combine = merge && rule.flag("combine");
     if (style == "latest" && rule.order >= t.width())
-        throw std::runtime_error("Выберите столбец даты.");
+        throw std::runtime_error(pk::tr("Выберите столбец даты."));
     std::unordered_map<Id, size_t> preferred;
     for (size_t j = 0; j < rule.preferred.size(); ++j)
         preferred[rule.preferred[j]] = j + 1;
@@ -160,7 +160,7 @@ void group(Plan& p, const Rule& rule, const Cancel& stop) {
             keep = manual;
         else if (invalidDate) {
             for (Id r : group)
-                p.problem(r, "Есть неверная дата. Выберите строку вручную", Kind::Conflict, group.front());
+                p.problem(r, pk::tr("Есть неверная дата. Выберите строку вручную"), Kind::Conflict, group.front());
             continue;
         }
         Delta d = p.at(keep, keep);
@@ -200,14 +200,15 @@ void group(Plan& p, const Rule& rule, const Cancel& stop) {
                 if (values[c] != rd.value(c))
                     p.put(d, c, values[c]);
         }
-        p.finish(d, d.count ? Kind::Change : Kind::Keep, d.count ? "Объединены данные" : "Основная строка");
+        p.finish(d, d.count ? Kind::Change : Kind::Keep,
+                 d.count ? pk::tr("Объединены данные") : pk::tr("Основная строка"));
         for (Id r : group)
             if (r != keep)
-                p.problem(r, "Повтор ключа", Kind::Remove, keep);
+                p.problem(r, pk::tr("Повтор ключа"), Kind::Remove, keep);
     }
-    p.hint = "Групп повторов — " + std::to_string(p.groupCount) + ". ";
-    p.hint +=
-        merge ? "Строки объединяются в пределах одного ключа." : "Отмеченные повторы можно исключить из удаления.";
+    p.hint = pk::tr("Групп повторов — ") + std::to_string(p.groupCount) + ". ";
+    p.hint += merge ? pk::tr("Строки объединяются в пределах одного ключа.")
+                    : pk::tr("Отмеченные повторы можно исключить из удаления.");
 }
 void compare(Plan& p, const Rule& rule, const Cancel& stop) {
     auto& a = *p.base;
@@ -227,7 +228,7 @@ void compare(Plan& p, const Rule& rule, const Cancel& stop) {
         if (!(s & 1023))
             poll(stop);
         if (!key(right, s, rule.rightKeys, text)) {
-            p.problem(none, "Пустой ключ во втором файле", Kind::Conflict, s);
+            p.problem(none, pk::tr("Пустой ключ во втором файле"), Kind::Conflict, s);
             continue;
         }
         auto& entry = index[std::move(text)];
@@ -239,8 +240,8 @@ void compare(Plan& p, const Rule& rule, const Cancel& stop) {
                 continue;
             }
             if (!entry.b)
-                p.problem(none, "Повтор ключа во втором файле", Kind::Conflict, entry.right);
-            p.problem(none, "Повтор ключа во втором файле", Kind::Conflict, s);
+                p.problem(none, pk::tr("Повтор ключа во втором файле"), Kind::Conflict, entry.right);
+            p.problem(none, pk::tr("Повтор ключа во втором файле"), Kind::Conflict, s);
             entry.b = true;
         } else
             entry.right = s;
@@ -249,14 +250,14 @@ void compare(Plan& p, const Rule& rule, const Cancel& stop) {
         if (!(r & 1023))
             poll(stop);
         if (!key(left, r, rule.keys, text)) {
-            p.problem(r, "Пустой ключ");
+            p.problem(r, pk::tr("Пустой ключ"));
             continue;
         }
         auto& entry = index[std::move(text)];
         if (entry.left != none) {
             if (!entry.a)
-                p.problem(entry.left, "Повтор ключа в текущей таблице", Kind::Conflict, entry.right);
-            p.problem(r, "Повтор ключа в текущей таблице", Kind::Conflict, entry.right);
+                p.problem(entry.left, pk::tr("Повтор ключа в текущей таблице"), Kind::Conflict, entry.right);
+            p.problem(r, pk::tr("Повтор ключа в текущей таблице"), Kind::Conflict, entry.right);
             entry.a = true;
         } else
             entry.left = r;
@@ -271,21 +272,22 @@ void compare(Plan& p, const Rule& rule, const Cancel& stop) {
         auto r = entry.left, s = entry.right;
         if (entry.b) {
             if (r != none)
-                p.problem(r, "Несколько строк с таким ключом во втором файле", Kind::Conflict, s);
+                p.problem(r, pk::tr("Несколько строк с таким ключом во втором файле"), Kind::Conflict, s);
         } else if (r == none)
             extra.push_back(s);
         else if (s == none)
-            p.problem(r, "Нет во втором файле", Kind::Missing);
+            p.problem(r, pk::tr("Нет во втором файле"), Kind::Missing);
         else
             map.copy(p, left, right, r, s);
     }
     std::sort(extra.begin(), extra.end());
     for (Id s : extra)
-        p.problem(none, "Нет в выбранных строках", Kind::Extra, s);
-    p.hint = conflicts == "first" ? "Если ключ повторяется во втором файле, берём первую строку."
-             : conflicts == "last"
-                 ? "Если ключ повторяется во втором файле, берём последнюю строку."
-                 : "Обновляются только однозначные совпадения. Повторяющиеся ключи отмечены как конфликты.";
+        p.problem(none, pk::tr("Нет в выбранных строках"), Kind::Extra, s);
+    p.hint =
+        conflicts == "first" ? pk::tr("Если ключ повторяется во втором файле, берём первую строку.")
+        : conflicts == "last"
+            ? pk::tr("Если ключ повторяется во втором файле, берём последнюю строку.")
+            : pk::tr("Обновляются только однозначные совпадения. Повторяющиеся ключи отмечены как конфликты.");
 }
 void sync(Plan& p, const Rule& rule, const Cancel& stop) {
     auto& a = *p.base;
@@ -295,7 +297,7 @@ void sync(Plan& p, const Rule& rule, const Cancel& stop) {
     CopyFields map(p, rule);
     double tolerance = rule.numeric("tolerance", 250) / 1000., offset = rule.numeric("offset", 0);
     if (tolerance < 0)
-        throw std::runtime_error("Допуск не может быть отрицательным.");
+        throw std::runtime_error(pk::tr("Допуск не может быть отрицательным."));
     struct Sample {
         double time;
         Id row;
@@ -308,7 +310,7 @@ void sync(Plan& p, const Rule& rule, const Cancel& stop) {
             poll(stop);
         if (!key(right, s, rule.rightKeys, text, 1) ||
             !timestamp(right.one(s, rule.rightKeys.front()).value_or(View{}), m)) {
-            p.problem(none, "Проверьте время или ключ второго файла", Kind::Conflict, s);
+            p.problem(none, pk::tr("Проверьте время или ключ второго файла"), Kind::Conflict, s);
             continue;
         }
         index[text].push_back({m.seconds + offset, s});
@@ -321,12 +323,12 @@ void sync(Plan& p, const Rule& rule, const Cancel& stop) {
         if (!(r & 1023))
             poll(stop);
         if (!key(left, r, rule.keys, text, 1) || !timestamp(left.one(r, rule.keys.front()).value_or(View{}), m)) {
-            p.problem(r, "Проверьте время или ключ");
+            p.problem(r, pk::tr("Проверьте время или ключ"));
             continue;
         }
         auto it = index.find(text);
         if (it == index.end()) {
-            p.problem(r, "Нет подходящей группы", Kind::Missing);
+            p.problem(r, pk::tr("Нет подходящей группы"), Kind::Missing);
             continue;
         }
         auto& v = it->second;
@@ -334,16 +336,16 @@ void sync(Plan& p, const Rule& rule, const Cancel& stop) {
         if (found != v.begin() && (found == v.end() || m.seconds - (found - 1)->time <= found->time - m.seconds))
             --found;
         if (found == v.end() || std::abs(found->time - m.seconds) > tolerance + 0.0000005) {
-            p.problem(r, "Нет записи в пределах допуска", Kind::Missing);
+            p.problem(r, pk::tr("Нет записи в пределах допуска"), Kind::Missing);
             continue;
         }
         if ((found != v.begin() && (found - 1)->time == found->time) ||
             (found + 1 != v.end() && (found + 1)->time == found->time)) {
-            p.problem(r, "Повтор времени во втором файле", Kind::Conflict, found->row);
+            p.problem(r, pk::tr("Повтор времени во втором файле"), Kind::Conflict, found->row);
             continue;
         }
         map.copy(p, left, right, r, found->row);
     }
-    p.hint = "Берём ближайшую отметку в пределах допуска. При равном расстоянии выбираем более раннюю.";
+    p.hint = pk::tr("Берём ближайшую отметку в пределах допуска. При равном расстоянии выбираем более раннюю.");
 }
 } // namespace pk::studio

@@ -14,13 +14,13 @@ namespace {
 using Wide = std::vector<UChar>;
 void asWide(View s, Wide& out) {
     if (s.size() > INT32_MAX - 1)
-        throw std::runtime_error("Слишком длинный текст для регулярного выражения.");
+        throw std::runtime_error(pk::tr("Слишком длинный текст для регулярного выражения."));
     out.resize(s.size() + 1);
     UErrorCode err = U_ZERO_ERROR;
     int32_t n = 0;
     u_strFromUTF8(out.data(), out.size(), &n, s.empty() ? "" : s.data(), s.size(), &err);
     if (U_FAILURE(err))
-        throw std::runtime_error("Не удалось прочитать текст для поиска.");
+        throw std::runtime_error(pk::tr("Не удалось прочитать текст для поиска."));
     out.resize(n + 1);
     out[n] = 0;
 }
@@ -30,7 +30,7 @@ string asText(const UChar *s, int32_t count) {
     UErrorCode err = U_ZERO_ERROR;
     u_strToUTF8(out.data(), out.size(), &n, s, count, &err);
     if (U_FAILURE(err))
-        throw std::runtime_error("Некорректный результат замены.");
+        throw std::runtime_error(pk::tr("Некорректный результат замены."));
     out.resize(n);
     return out;
 }
@@ -88,7 +88,7 @@ struct Match {
         uint32_t flags = (q.sensitive ? 0 : UREGEX_CASE_INSENSITIVE) | (q.regex ? 0 : UREGEX_LITERAL);
         rx.reset(uregex_open(expr.data(), (int32_t)expr.size() - 1, flags, &parse, &err));
         if (U_FAILURE(err) || !rx)
-            throw std::runtime_error("Проверьте регулярное выражение около позиции " +
+            throw std::runtime_error(pk::tr("Проверьте регулярное выражение около позиции ") +
                                      std::to_string(std::max(1, parse.offset)) + ".");
         uregex_setTimeLimit(rx.get(), 100, &err);
         uregex_setStackLimit(rx.get(), 2 << 20, &err);
@@ -109,7 +109,7 @@ struct Match {
         uregex_setText(rx.get(), text.data(), (int32_t)text.size() - 1, &err);
         auto ok = q.whole ? uregex_matches(rx.get(), 0, &err) : uregex_find(rx.get(), 0, &err);
         if (U_FAILURE(err))
-            throw std::runtime_error("Регулярное выражение слишком сложное. Упростите условие.");
+            throw std::runtime_error(pk::tr("Регулярное выражение слишком сложное. Упростите условие."));
         return ok;
     }
     string substitute(View v, View replacement) {
@@ -152,7 +152,7 @@ struct Match {
                 continue;
             }
             if (U_FAILURE(err))
-                throw std::runtime_error("Проверьте текст замены и номера групп ($1, $2…).");
+                throw std::runtime_error(pk::tr("Проверьте текст замены и номера групп ($1, $2…)."));
             return asText(changed.data(), count);
         }
     }
@@ -252,11 +252,11 @@ Results search(const Table& table, const Query& q, const Cancel& cancel, const s
                                bytes(plan.hi), plan.hi.size(), q.whole, col, buf.data(), buf.size(), &consumed);
             checkBlood();
             if (consumed == 0 || consumed > count || n > buf.size())
-                throw std::runtime_error("Не удалось выполнить поиск.");
+                throw std::runtime_error(pk::tr("Не удалось выполнить поиск."));
             for (size_t i = 0; i < n; ++i) {
                 Id original = rowOf(buf[i]) + start, c = colOf(buf[i]);
                 if (original >= src.records.size() || c >= src.width)
-                    throw std::runtime_error("Неверный адрес ячейки.");
+                    throw std::runtime_error(pk::tr("Неверный адрес ячейки."));
                 Id row = sameRows ? original : rowMap[original];
                 if (row == none || row < q.firstRow || (visible && !allowed[row]))
                     continue;
@@ -371,12 +371,12 @@ Table replace(const Table& t, const Results& matches, View replacement, const Ca
             data += newline(f.line);
     }
     if (k != hits.size())
-        throw std::runtime_error("Таблица изменилась во время замены.");
+        throw std::runtime_error(pk::tr("Таблица изменилась во время замены."));
     Table out(parse(std::move(data), {Encoding::UTF8, f.separator, f.quote, 0, false}, cancel));
     out.output = t.output;
     out.normalizeLines = t.normalizeLines;
     if (out.height() != t.height() || out.width() > t.width())
-        throw std::runtime_error("Нарушена структура CSV. Замена отменена.");
+        throw std::runtime_error(pk::tr("Нарушена структура CSV. Замена отменена."));
     if (out.width() < t.width())
         out.addColumns(out.width(), t.width() - out.width(), true);
     return out;

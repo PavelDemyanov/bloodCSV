@@ -1,0 +1,101 @@
+﻿ID;Route;Region;Start date;Days;Miles;Group size;Price, USD;Activity;Notes
+MR-1201;Emerald Lake;British Columbia;2027-05-14;4;42;8;324;Kayaking;Meet at the boathouse
+MR-1202;North Cascades;Washington;2027-05-16;9;70;10;587;Hiking;Lake viewpoint
+MR-1203;Mount Hood Loop;Oregon;2027-05-18;3;52;12;249;Cycling;Helmet included
+MR-1204;Big Sur Coast;California;2027-05-20;5;32;8;462;Hiking;Clifftop picnic
+MR-1205;Canyonlands;Utah;2027-05-22;6;80;10;615;Cycling;Bring extra water
+MR-1206;Grand Teton;Wyoming;2027-05-24;7;49;6;523;Hiking;Two campsites
+MR-1207;Clearwater River;Idaho;2027-05-26;4;57;12;265;Rafting;Lunch provided
+MR-1208;Lake Louise;Alberta;2027-05-28;8;59;8;889;Hiking;Summit trail
+MR-1209;Glacier Point;California;2027-05-30;3;22;9;297;Hiking;View of Half Dome
+MR-1210;San Juan Islands;Washington;2027-06-01;6;178;14;415;Cycling;Ferry ticket included
+MR-1211;Crater Lake;Oregon;2027-06-03;5;39;10;384;Hiking;Meet at the visitor center
+MR-1212;Howe Sound;British Columbia;2027-06-05;3;28;8;279;Kayaking;Sea caves
+MR-1213;Bear Lake;Colorado;2027-06-07;7;66;10;481;Hiking;Easy pace
+MR-1214;Lake Tahoe;Nevada;2027-06-09;5;61;8;497;Cycling;Meet at 10:00
+MR-1215;Skyline Trail;Alberta;2027-06-11;8;63;12;549;Hiking;Base camp
+MR-1216;Boulder Creek;Colorado;2027-06-13;10;93;6;994;Hiking;Alternate trail available
+MR-1217;Hoh Rain Forest;Washington;2027-06-15;7;34;8;922;Guided walk;"Group ""West"""
+MR-1218;Columbia Gorge;Oregon;2027-06-17;3;44;12;198;Kayaking;"River launch; west shore"
+MR-1219;Granite Falls;Wyoming;2027-06-19;8;79;7;693;Hiking;Cross the pass
+MR-1220;Quiet Cove;British Columbia;2027-06-21;6;51;9;556;Kayaking;"Day one on the water
+Evening at camp"
+MR-1221;Golden Gate;California;2027-06-23;4;94;10;318;Cycling;Bike rental included
+MR-1222;Mount Rainier;Washington;2027-06-25;3;29;14;212;Hiking;Paradise trailhead
+MR-1223;Acadia Coast;Maine;2027-06-27;2;20;12;164;Hiking;Local guide
+MR-1224;Red Rock Canyon;Nevada;2027-06-29;6;55;10;479;Hiking;Sunrise start
+MR-1225;Emerald Lake;British Columbia;2027-07-01;7;74;8;571;Kayaking;Meet at the boathouse
+MR-1226;North Cascades;Washington;2027-07-03;5;46;9;603;Hiking;Lake viewpoint
+MR-1227;Mount Hood Loop;Oregon;2027-07-05;8;150;10;699;Cycling;Helmet included
+MR-1228;Big Sur Coast;California;2027-07-07;4;45;8;393;Hiking;Clifftop picnic
+MR-1229;Canyonlands;Utah;2027-07-09;3;24;10;235;Cycling;Bring extra water
+MR-1230;Grand Teton;Wyoming;2027-07-11;5;124;12;362;Hiking;Two campsites
+MR-1231;Clearwater River;Idaho;2027-07-13;4;37;9;379;Rafting;Lunch provided
+MR-1232;Lake Louise;Alberta;2027-07-15;4;53;8;322;Hiking;Summit trail
+MR-1233;Glacier Point;California;2027-07-17;4;42;8;336;Hiking;View of Half Dome
+MR-1234;San Juan Islands;Washington;2027-07-19;9;70;10;599;Cycling;Ferry ticket included
+MR-1235;Crater Lake;Oregon;2027-07-21;3;52;12;261;Hiking;Meet at the visitor center
+MR-1236;Howe Sound;British Columbia;2027-07-23;5;32;8;474;Kayaking;Sea caves
+MR-1237;Bear Lake;Colorado;2027-07-25;6;80;10;627;Hiking;Easy pace
+MR-1238;Lake Tahoe;Nevada;2027-07-27;7;49;6;535;Cycling;Meet at 10:00
+MR-1239;Skyline Trail;Alberta;2027-07-29;4;57;12;277;Hiking;Base camp
+MR-1240;Boulder Creek;Colorado;2027-07-31;8;59;8;901;Hiking;Alternate trail available
+MR-1241;Hoh Rain Forest;Washington;2027-08-02;3;22;9;309;Guided walk;"Group ""West"""
+MR-1242;Columbia Gorge;Oregon;2027-08-04;6;178;14;427;Kayaking;"River launch; west shore"
+MR-1243;Granite Falls;Wyoming;2027-08-06;5;39;10;396;Hiking;Cross the pass
+MR-1244;Quiet Cove;British Columbia;2027-08-08;3;28;8;291;Kayaking;"Day one on the water
+Evening at camp"
+MR-1245;Golden Gate;California;2027-08-10;7;66;10;493;Cycling;Bike rental included
+MR-1246;Mount Rainier;Washington;2027-08-12;5;61;8;509;Hiking;Paradise trailhead
+MR-1247;Acadia Coast;Maine;2027-08-14;8;63;12;561;Hiking;Local guide
+MR-1248;Red Rock Canyon;Nevada;2027-08-16;10;93;6;1006;Hiking;Sunrise start
+MR-1249;Emerald Lake;British Columbia;2027-08-18;7;34;8;934;Kayaking;Meet at the boathouse
+MR-1250;North Cascades;Washington;2027-08-20;3;44;12;210;Hiking;Lake viewpoint
+MR-1251;Mount Hood Loop;Oregon;2027-08-22;8;79;7;705;Cycling;Helmet included
+MR-1252;Big Sur Coast;California;2027-08-24;6;51;9;568;Hiking;Clifftop picnic
+MR-1253;Canyonlands;Utah;2027-08-26;4;94;10;330;Cycling;Bring extra water
+MR-1254;Grand Teton;Wyoming;2027-08-28;3;29;14;224;Hiking;Two campsites
+MR-1255;Clearwater River;Idaho;2027-08-30;2;20;12;176;Rafting;Lunch provided
+MR-1256;Lake Louise;Alberta;2027-09-01;6;55;10;491;Hiking;Summit trail
+MR-1257;Glacier Point;California;2027-09-03;7;74;8;583;Hiking;View of Half Dome
+MR-1258;San Juan Islands;Washington;2027-09-05;5;46;9;615;Cycling;Ferry ticket included
+MR-1259;Crater Lake;Oregon;2027-09-07;8;150;10;711;Hiking;Meet at the visitor center
+MR-1260;Howe Sound;British Columbia;2027-09-09;4;45;8;405;Kayaking;Sea caves
+MR-1261;Bear Lake;Colorado;2027-09-11;3;24;10;247;Hiking;Easy pace
+MR-1262;Lake Tahoe;Nevada;2027-09-13;5;124;12;374;Cycling;Meet at 10:00
+MR-1263;Skyline Trail;Alberta;2027-09-15;4;37;9;391;Hiking;Base camp
+MR-1264;Boulder Creek;Colorado;2027-09-17;4;53;8;334;Hiking;Alternate trail available
+MR-1265;Hoh Rain Forest;Washington;2027-09-19;4;42;8;348;Guided walk;"Group ""West"""
+MR-1266;Columbia Gorge;Oregon;2027-09-21;9;70;10;611;Kayaking;"River launch; west shore"
+MR-1267;Granite Falls;Wyoming;2027-09-23;3;52;12;273;Hiking;Cross the pass
+MR-1268;Quiet Cove;British Columbia;2027-09-25;5;32;8;486;Kayaking;"Day one on the water
+Evening at camp"
+MR-1269;Golden Gate;California;2027-09-27;6;80;10;639;Cycling;Bike rental included
+MR-1270;Mount Rainier;Washington;2027-09-29;7;49;6;547;Hiking;Paradise trailhead
+MR-1271;Acadia Coast;Maine;2027-10-01;4;57;12;289;Hiking;Local guide
+MR-1272;Red Rock Canyon;Nevada;2027-10-03;8;59;8;913;Hiking;Sunrise start
+MR-1273;Emerald Lake;British Columbia;2027-10-05;3;22;9;321;Kayaking;Meet at the boathouse
+MR-1274;North Cascades;Washington;2027-10-07;6;178;14;439;Hiking;Lake viewpoint
+MR-1275;Mount Hood Loop;Oregon;2027-10-09;5;39;10;408;Cycling;Helmet included
+MR-1276;Big Sur Coast;California;2027-10-11;3;28;8;303;Hiking;Clifftop picnic
+MR-1277;Canyonlands;Utah;2027-10-13;7;66;10;505;Cycling;Bring extra water
+MR-1278;Grand Teton;Wyoming;2027-10-15;5;61;8;521;Hiking;Two campsites
+MR-1279;Clearwater River;Idaho;2027-10-17;8;63;12;573;Rafting;Lunch provided
+MR-1280;Lake Louise;Alberta;2027-10-19;10;93;6;1018;Hiking;Summit trail
+MR-1281;Glacier Point;California;2027-10-21;7;34;8;946;Hiking;View of Half Dome
+MR-1282;San Juan Islands;Washington;2027-10-23;3;44;12;222;Cycling;Ferry ticket included
+MR-1283;Crater Lake;Oregon;2027-10-25;8;79;7;717;Hiking;Meet at the visitor center
+MR-1284;Howe Sound;British Columbia;2027-10-27;6;51;9;580;Kayaking;Sea caves
+MR-1285;Bear Lake;Colorado;2027-10-29;4;94;10;342;Hiking;Easy pace
+MR-1286;Lake Tahoe;Nevada;2027-10-31;3;29;14;236;Cycling;Meet at 10:00
+MR-1287;Skyline Trail;Alberta;2027-11-02;2;20;12;188;Hiking;Base camp
+MR-1288;Boulder Creek;Colorado;2027-11-04;6;55;10;503;Hiking;Alternate trail available
+MR-1289;Hoh Rain Forest;Washington;2027-11-06;7;74;8;595;Guided walk;"Group ""West"""
+MR-1290;Columbia Gorge;Oregon;2027-11-08;5;46;9;627;Kayaking;"River launch; west shore"
+MR-1291;Granite Falls;Wyoming;2027-11-10;8;150;10;723;Hiking;Cross the pass
+MR-1292;Quiet Cove;British Columbia;2027-11-12;4;45;8;417;Kayaking;"Day one on the water
+Evening at camp"
+MR-1293;Golden Gate;California;2027-11-14;3;24;10;259;Cycling;Bike rental included
+MR-1294;Mount Rainier;Washington;2027-11-16;5;124;12;386;Hiking;Paradise trailhead
+MR-1295;Acadia Coast;Maine;2027-11-18;4;37;9;403;Hiking;Local guide
+MR-1296;Red Rock Canyon;Nevada;2027-11-20;4;53;8;346;Hiking;Sunrise start

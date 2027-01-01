@@ -15,10 +15,12 @@ std::string UTF(NSString *s) {
 NSString *Count(uint64_t n) {
     auto text = std::to_string(n);
     for (int i = int(text.size()) - 3; i > 0; i -= 3)
-        text.insert(i, " ");
+        text.insert(i, pk::english() ? "," : " ");
     return NSStr(text);
 }
 static NSString *plural(uint64_t n, NSString *a, NSString *b, NSString *c) {
+    if (pk::english())
+        return n == 1 ? a : c;
     if (n % 100 >= 11 && n % 100 <= 14)
         return c;
     if (n % 10 == 1)
@@ -26,36 +28,38 @@ static NSString *plural(uint64_t n, NSString *a, NSString *b, NSString *c) {
     return n % 10 >= 2 && n % 10 <= 4 ? b : c;
 }
 NSString *Columns(uint64_t n) {
-    return [NSString stringWithFormat:@"%@ %@", Count(n), plural(n, @"столбец", @"столбца", @"столбцов")];
+    return [NSString
+        stringWithFormat:@"%@ %@", Count(n), plural(n, PKL(@"столбец"), PKL(@"столбца"), PKL(@"столбцов"))];
 }
 NSString *Rows(uint64_t n) {
-    return [NSString stringWithFormat:@"%@ %@", Count(n), plural(n, @"строка", @"строки", @"строк")];
+    return
+        [NSString stringWithFormat:@"%@ %@", Count(n), plural(n, PKL(@"строка"), PKL(@"строки"), PKL(@"строк"))];
 }
 NSString *FileSize(uint64_t n) {
     if (n < 1000)
-        return [Count(n) stringByAppendingString:@" Б"];
+        return [Count(n) stringByAppendingString:PKL(@" Б")];
     double scale = n < 1000000 ? 1e3 : n < 1000000000 ? 1e6 : 1e9;
-    NSString *unit = n < 1000000 ? @"КБ" : n < 1000000000 ? @"МБ" : @"ГБ";
+    NSString *unit = n < 1000000 ? PKL(@"КБ") : n < 1000000000 ? PKL(@"МБ") : PKL(@"ГБ");
     NSString *s = [NSString
         stringWithFormat:fabs(n / scale - round(n / scale)) < .05 ? @"%.0f %@" : @"%.1f %@", n / scale, unit];
-    return [s stringByReplacingOccurrencesOfString:@"." withString:@","];
+    return pk::english() ? s : [s stringByReplacingOccurrencesOfString:@"." withString:@","];
 }
 NSString *SepName(uint8_t c) {
     switch (c) {
     case ',':
-        return @"Запятая";
+        return PKL(@"Запятая");
     case ';':
-        return @"Точка с запятой";
+        return PKL(@"Точка с запятой");
     case '\t':
-        return @"Табуляция";
+        return PKL(@"Табуляция");
     case ' ':
-        return @"Пробел";
+        return PKL(@"Пробел");
     case '|':
-        return @"Черта  |";
+        return PKL(@"Черта  |");
     case ':':
-        return @"Двоеточие";
+        return PKL(@"Двоеточие");
     case 0:
-        return @"Авто";
+        return PKL(@"Авто");
     default:
         return [NSString stringWithFormat:@"%c", c];
     }
@@ -219,7 +223,7 @@ void Alert(NSWindow *window, NSString *msg, NSString *details) {
     auto alert = [NSAlert new];
     alert.messageText = msg;
     alert.informativeText = details ?: @"";
-    [alert addButtonWithTitle:@"Понятно"];
+    [alert addButtonWithTitle:PKL(@"Понятно")];
     if (window && !window.attachedSheet)
         [alert beginSheetModalForWindow:window completionHandler:nil];
     else
@@ -230,7 +234,7 @@ void Confirm(NSWindow *window, NSString *msg, NSString *details, NSString *butto
     alert.messageText = msg;
     alert.informativeText = details;
     [alert addButtonWithTitle:button];
-    [alert addButtonWithTitle:@"Отмена"];
+    [alert addButtonWithTitle:PKL(@"Отмена")];
     [alert beginSheetModalForWindow:window
                   completionHandler:^(NSModalResponse r) {
                       if (r == NSAlertFirstButtonReturn)

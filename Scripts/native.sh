@@ -5,7 +5,7 @@ if [[ ! -s .build/libbloodCSV.a || ! -s .build/bloodCSVCore.h || Scripts/core.sh
     Scripts/core.sh
 fi
 export MACOSX_DEPLOYMENT_TARGET=15.0
-flags=(-arch arm64 -std=c++20 -O3 -fvisibility=hidden -Wall -Wextra -Wno-unused-parameter -fno-omit-frame-pointer -I.build -ISource -MMD)
+flags=(-arch arm64 -std=c++20 -O3 -gline-tables-only "-fdebug-prefix-map=$PWD=." -fvisibility=hidden -Wall -Wextra -Wno-unused-parameter -fno-omit-frame-pointer -I.build -ISource -MMD)
 objects=()
 pids=()
 for file in Source/*.cpp; do

@@ -24,6 +24,7 @@ struct Revision {
     NSURL *_fileURL;
     pk::Snapshot _table, _saved;
     pk::Stamp _stamp;
+    size_t _historyLimit;
     std::deque<Revision> _undo, _redo;
     std::shared_ptr<const pk::Results> _results;
     pk::Cancel _task, _pendingFind;
@@ -67,6 +68,8 @@ struct Revision {
 - (void)refreshStatus;
 - (void)status:(NSString *)message;
 - (void)updateUndo;
+- (void)applyHistoryLimit;
+- (void)refreshLanguage;
 - (void)presentTable:(pk::Snapshot)table reset:(BOOL)reset selection:(Selection)selection;
 - (void)apply:(pk::Snapshot)table action:(NSString *)action select:(Selection)selection;
 - (void)apply:(pk::Snapshot)table action:(NSString *)action select:(Selection)selection appendColumns:(BOOL)append;

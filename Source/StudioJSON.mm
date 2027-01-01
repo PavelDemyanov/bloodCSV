@@ -7,14 +7,14 @@ NSDictionary *object(id value) {
     if (!value || value == NSNull.null)
         return @{};
     if (![value isKindOfClass:NSDictionary.class])
-        throw std::runtime_error("Ожидается набор параметров.");
+        throw std::runtime_error(pk::tr("Ожидается набор параметров."));
     return (NSDictionary *)value;
 }
 NSArray *list(id value) {
     if (!value || value == NSNull.null)
         return @[];
     if (![value isKindOfClass:NSArray.class])
-        throw std::runtime_error("Ожидается список параметров.");
+        throw std::runtime_error(pk::tr("Ожидается список параметров."));
     return (NSArray *)value;
 }
 string text(id value) {
@@ -24,18 +24,18 @@ string text(id value) {
         return UTF(value);
     if ([value isKindOfClass:NSNumber.class])
         return UTF([value stringValue]);
-    throw std::runtime_error("Некорректное значение.");
+    throw std::runtime_error(pk::tr("Некорректное значение."));
 }
 Id column(id value) {
     if (!value || value == NSNull.null)
         return none;
     if (![value isKindOfClass:NSNumber.class])
-        throw std::runtime_error("Проверьте номер столбца.");
+        throw std::runtime_error(pk::tr("Проверьте номер столбца."));
     double n = [value doubleValue];
     if (n == -1)
         return none;
     if (n < 0 || n > none || n != floor(n))
-        throw std::runtime_error("Проверьте номер столбца.");
+        throw std::runtime_error(pk::tr("Проверьте номер столбца."));
     return Id(n);
 }
 bool flag(id value) {
@@ -54,7 +54,7 @@ static Pairs pairs(id value) {
     for (id pair in list(value)) {
         auto items = list(pair);
         if (items.count != 2)
-            throw std::runtime_error("Укажите обе части замены.");
+            throw std::runtime_error(pk::tr("Укажите обе части замены."));
         result.emplace_back(text(items[0]), text(items[1]));
     }
     return result;
@@ -64,7 +64,7 @@ Rule ruleFrom(id value) {
     Rule rule;
     rule.op = text(o[@"op"]);
     if (rule.op.empty())
-        throw std::runtime_error("Выберите действие.");
+        throw std::runtime_error(pk::tr("Выберите действие."));
     rule.order = column(o[@"order"]);
     rule.preferred = indices(o[@"preferred"]);
     rule.columns = indices(o[@"columns"]);
@@ -88,7 +88,7 @@ Rule ruleFrom(id value) {
             c.choices.insert(text(v));
         rule.conditions.push_back(std::move(c));
         if (rule.conditions.size() > 128)
-            throw std::runtime_error("Слишком много условий.");
+            throw std::runtime_error(pk::tr("Слишком много условий."));
     }
     return rule;
 }
@@ -103,20 +103,20 @@ std::vector<Step> stepsFrom(id value) {
         for (id v in list(d[@"bindings"])) {
             auto item = list(v);
             if (item.count != 2)
-                throw std::runtime_error("Нарушена привязка столбцов в рецепте.");
+                throw std::runtime_error(pk::tr("Нарушена привязка столбцов в рецепте."));
             step.bindings[column(item[0])] = text(item[1]);
         }
         step.referenceHeader = flag(d[@"referenceHeader"]);
         for (id v in list(d[@"refBindings"])) {
             auto item = list(v);
             if (item.count != 2)
-                throw std::runtime_error("Нарушена привязка полей второго файла.");
+                throw std::runtime_error(pk::tr("Нарушена привязка полей второго файла."));
             step.refBindings[column(item[0])] = text(item[1]);
         }
         steps.push_back(std::move(step));
     }
     if (steps.empty() || steps.size() > 100)
-        throw std::runtime_error("Добавьте от 1 до 100 шагов.");
+        throw std::runtime_error(pk::tr("Добавьте от 1 до 100 шагов."));
     return steps;
 }
 NSDictionary *describe(Snapshot t, bool header, Id start, Id active) {
@@ -124,7 +124,7 @@ NSDictionary *describe(Snapshot t, bool header, Id start, Id active) {
     Reader rd(*t);
     Id end = std::min(t->width(), start + std::min<Id>(t->width(), 4096));
     if (start > t->width())
-        throw std::runtime_error("Неверный диапазон столбцов.");
+        throw std::runtime_error(pk::tr("Неверный диапазон столбцов."));
     Fields cols;
     for (Id c = start; c < end; ++c)
         cols.push_back(c);
@@ -267,17 +267,17 @@ NSDictionary *page(const Plan& p, View category, Id offset) {
 NSDictionary *inspect(const Plan& p, Id index, Id pageNumber, Id part) {
     constexpr size_t fields = 12, chunk = 32768;
     if (index >= p.deltas.size())
-        throw std::runtime_error("Строка недоступна.");
+        throw std::runtime_error(pk::tr("Строка недоступна."));
     auto& d = p.deltas[index];
     auto table = d.row == none ? p.ref : p.base;
     auto row = d.row == none ? d.other : d.row;
     if (!table || row >= table->height())
-        throw std::runtime_error("Нет значений для просмотра.");
+        throw std::runtime_error(pk::tr("Нет значений для просмотра."));
     auto writes = p.edits(d);
     size_t total = d.count ? d.count : table->width();
     size_t first = size_t(pageNumber) * fields;
     if (first >= total)
-        throw std::runtime_error("Нет такого столбца.");
+        throw std::runtime_error(pk::tr("Нет такого столбца."));
     bool hasHeader = d.row == none ? p.refHeader : p.header;
     Reader rd(*table), names(*table);
     rd.select(row);
@@ -315,7 +315,7 @@ NSDictionary *inspect(const Plan& p, Id index, Id pageNumber, Id part) {
         }];
     }
     if (part >= parts)
-        throw std::runtime_error("Фрагмент недоступен.");
+        throw std::runtime_error(pk::tr("Фрагмент недоступен."));
     return @{
         @"cells" : list,
         @"fields" : @(total),
@@ -409,7 +409,7 @@ NSDictionary *series(Snapshot table, const Scope& scope, const Rule& rule, bool 
     Id x = rule.keys.empty() ? none : rule.keys.front();
     auto graphs = [NSMutableArray array];
     if (rule.columns.empty() || rule.columns.size() > 6)
-        throw std::runtime_error("Выберите от одного до шести рядов.");
+        throw std::runtime_error(pk::tr("Выберите от одного до шести рядов."));
     for (Id c : rule.columns) {
         auto info = plot(*table, rows, x, c, gps, gps ? 5600 : 1250, stop);
         auto pts = [NSMutableArray arrayWithCapacity:info.points.size()];

@@ -21,12 +21,12 @@ double Rule::numeric(View key, double fallback) const {
         return fallback;
     Numeric n;
     if (!decimal(it->second, n))
-        throw std::runtime_error("Ожидается число. Проверьте параметры операции.");
+        throw std::runtime_error(pk::tr("Ожидается число. Проверьте параметры операции."));
     return n.value;
 }
 Id Rule::primary() const {
     if (columns.empty())
-        throw std::runtime_error("Выберите столбец.");
+        throw std::runtime_error(pk::tr("Выберите столбец."));
     return columns[0];
 }
 static bool invisible(UChar32 c) {
@@ -58,7 +58,7 @@ string clean(View v, bool squeeze, bool stripInvisible) {
         UChar32 c;
         U8_NEXT(bytes(v), p, v.size(), c);
         if (c < 0)
-            throw std::runtime_error("Ошибка чтения UTF-8.");
+            throw std::runtime_error(pk::tr("Ошибка чтения UTF-8."));
         if (stripInvisible && invisible(c))
             continue;
         if (space(c)) {
@@ -84,7 +84,7 @@ string changeCase(View v, View style) {
     if (v.empty())
         return {};
     if (v.size() > INT32_MAX / 4)
-        throw std::runtime_error("Слишком длинное значение для изменения регистра.");
+        throw std::runtime_error(pk::tr("Слишком длинное значение для изменения регистра."));
     if (style == "title" || style == "capitalize") {
         string text;
         bool first = true;
@@ -92,7 +92,7 @@ string changeCase(View v, View style) {
             UChar32 c;
             U8_NEXT(bytes(v), i, v.size(), c);
             if (c < 0)
-                throw std::runtime_error("Ошибка чтения UTF-8.");
+                throw std::runtime_error(pk::tr("Ошибка чтения UTF-8."));
             if (u_isalpha(c)) {
                 c = first ? u_totitle(c) : u_tolower(c);
                 first = false;
@@ -123,11 +123,11 @@ string changeCase(View v, View style) {
         m = transform();
     }
     if (U_FAILURE(err) || m < 0 || m > INT32_MAX / 3 - 1)
-        throw std::runtime_error("Не удалось преобразовать регистр.");
+        throw std::runtime_error(pk::tr("Не удалось преобразовать регистр."));
     string out(size_t(m) * 3 + 1, '\0');
     u_strToUTF8(out.data(), out.size(), &n, changed.data(), m, &err);
     if (U_FAILURE(err))
-        throw std::runtime_error("Не удалось записать текст.");
+        throw std::runtime_error(pk::tr("Не удалось записать текст."));
     out.resize(n);
     return out;
 }
@@ -191,9 +191,10 @@ bool decimal(View v, Numeric& out) {
 }
 string renderNumber(double x, int precision, bool comma, double step, bool pad) {
     if (!std::isfinite(x))
-        throw std::runtime_error("Результат не является конечным числом.");
+        throw std::runtime_error(pk::tr("Результат не является конечным числом."));
     if (precision > 12 || precision < -1 || !std::isfinite(step) || step < 0)
-        throw std::runtime_error("Округление должно быть от 0 до 12 знаков, шаг не может быть отрицательным.");
+        throw std::runtime_error(
+            pk::tr("Округление должно быть от 0 до 12 знаков, шаг не может быть отрицательным."));
     auto rounded = [](double z) {
         double threshold = std::min(0.0000001, std::abs(z) * 4 * std::numeric_limits<double>::epsilon());
         return std::copysign(std::floor(std::abs(z) + .5 + threshold), z);
@@ -206,14 +207,14 @@ string renderNumber(double x, int precision, bool comma, double step, bool pad) 
             x = rounded(x * k) / k;
     }
     if (!std::isfinite(x))
-        throw std::runtime_error("Слишком большое число.");
+        throw std::runtime_error(pk::tr("Слишком большое число."));
     if (x == 0)
         x = 0;
     char chars[400];
     auto res = precision < 0 ? std::to_chars(chars, chars + 400, x, std::chars_format::general, 15)
                              : std::to_chars(chars, chars + 400, x, std::chars_format::fixed, precision);
     if (res.ec != std::errc{})
-        throw std::runtime_error("Ошибка форматирования числа.");
+        throw std::runtime_error(pk::tr("Ошибка форматирования числа."));
     string text(chars, res.ptr);
     if (!pad && precision > 0) {
         while (text.ends_with('0'))
@@ -250,7 +251,7 @@ double unitFactor(View name) {
         return 1.609344;
     if (name == "kmh-mph")
         return 1 / 1.609344;
-    throw std::runtime_error("Выберите единицы измерения.");
+    throw std::runtime_error(pk::tr("Выберите единицы измерения."));
 }
 
 bool timestamp(View text, Moment& out, bool monthFirst) {
@@ -381,7 +382,7 @@ string renderTime(Moment t, View style) {
     }
     auto local = t.seconds + t.offset;
     if (!std::isfinite(local) || local < -62135596800. || local >= 253402300800.)
-        throw std::runtime_error("Дата выходит за допустимые границы.");
+        throw std::runtime_error(pk::tr("Дата выходит за допустимые границы."));
     int64_t micros = std::llround(local * 1e6);
     auto pt = sys_time<microseconds>{microseconds{micros}};
     auto midnight = floor<days>(pt);

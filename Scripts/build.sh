@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 Scripts/native.sh
 export MACOSX_DEPLOYMENT_TARGET=15.0
-flags=(-arch arm64 -std=c++20 -O3 -fobjc-arc -fblocks -fvisibility=hidden -Wall -Wextra -Wno-unused-parameter -fno-omit-frame-pointer -I.build -ISource)
+flags=(-arch arm64 -std=c++20 -O3 -gline-tables-only "-fdebug-prefix-map=$PWD=." -fobjc-arc -fblocks -fvisibility=hidden -Wall -Wextra -Wno-unused-parameter -fno-omit-frame-pointer -I.build -ISource)
 dir=.build/app
 app=".build/bloodCSV.app"
 sources=(Source/*.mm)
@@ -23,7 +23,7 @@ pids=()
 for file in "${sources[@]}"; do
     obj="$dir/$(basename "$file").o"
     objects+=("$obj")
-    if [[ ! -e "$obj" || "$file" -nt "$obj" || .build/bloodCSVCore.h -nt "$obj" || Scripts/build.sh -nt "$obj" || -n "$(find Source -name '*.h*' -newer "$obj" -print -quit)" ]]; then
+    if [[ ( "$file" == Tests/Integration.mm && Tests/PreferencesQA.inc -nt "$obj" ) || ! -e "$obj" || "$file" -nt "$obj" || .build/bloodCSVCore.h -nt "$obj" || Scripts/build.sh -nt "$obj" || -n "$(find Source -name '*.h*' -newer "$obj" -print -quit)" ]]; then
         xcrun clang++ "${flags[@]}" -c "$file" -o "$obj" &
         pids+=("$!")
     fi
@@ -33,6 +33,10 @@ if [[ ${#pids[@]} -gt 0 ]]; then
 fi
 xcrun clang++ -arch arm64 -Wl,-dead_strip "${objects[@]}" .build/*.cpp.o .build/libbloodCSV.a -licucore -liconv -framework Cocoa -framework WebKit -framework QuartzCore -framework UniformTypeIdentifiers -o "$dir/bloodCSV"
 cp "$dir/bloodCSV" "$app/Contents/MacOS/"
+if [[ "${1:-}" != "--tests" ]]; then
+    xcrun dsymutil "$dir/bloodCSV" -o "$dir/bloodCSV.app.dSYM"
+    xcrun strip -S -x "$app/Contents/MacOS/bloodCSV"
+fi
 cp Resources/Info.plist "$app/Contents/"
 if [[ "${1:-}" == "--tests" ]]; then
     plutil -replace CFBundleIdentifier -string app.bloodcsv.integration "$app/Contents/Info.plist"
@@ -46,7 +50,11 @@ if [[ ! -s "$icon" || "${REGENERATE_ICON:-0}" == 1 ]]; then
     xcrun swift Scripts/Icon.swift .build
     iconutil --convert icns .build/bloodCSV.iconset -o "$icon"
 fi
-cp "$icon" Resources/*.csv Resources/*.txt Resources/*.md "$app/Contents/Resources/"
+cp "$icon" Resources/PrivacyInfo.xcprivacy Resources/*.csv Resources/*.txt Resources/*.md "$app/Contents/Resources/"
+cp Resources/Журнал.csv "$app/Contents/Resources/Log.csv"
+for localization in Resources/*.lproj; do
+    ditto --noextattr --norsrc "$localization" "$app/Contents/Resources/${localization##*/}"
+done
 ditto --noextattr --norsrc Resources/Studio "$app/Contents/Resources/Studio"
 xattr -d com.apple.FinderInfo "$app" 2>/dev/null || true
 codesign --force --sign - --options runtime --timestamp=none "$app"

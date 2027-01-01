@@ -91,7 +91,7 @@ using namespace pk;
     return NSAccessibilityGroupRole;
 }
 - (NSString *)accessibilityLabel {
-    return @"Таблица CSV";
+    return PKL(@"Таблица CSV");
 }
 - (NSString *)accessibilityValue {
     return [_grid voiceValue];
@@ -102,7 +102,16 @@ using namespace pk;
 }
 @end
 
+// The pivot lives in unscaled document coordinates. Reusing the same point throughout a
+// gesture avoids accumulating scroll-view pixel rounding errors, even millions of rows down.
+struct ZoomPivot {
+    NSPoint location, document;
+    CGFloat scale;
+};
+
 @implementation PKGrid {
+    ZoomPivot _pivot;
+    BOOL _pinching;
     PKPart *_cells, *_left, *_top, *_corner;
     Snapshot _table;
     std::shared_ptr<const Results> _results, _visibleRows;
@@ -140,13 +149,13 @@ using namespace pk;
         _scroll.horizontalScrollElasticity = NSScrollElasticityNone;
         _scroll.contentView.postsBoundsChangedNotifications = YES;
         _scroll.allowsMagnification = NO;
+        [self addGestureRecognizer:[[NSMagnificationGestureRecognizer alloc] initWithTarget:self
+                                                                                     action:@selector(pinch:)]];
         _cells = [self piece:GridArea::Cells];
         _left = [self piece:GridArea::Rows];
         _top = [self piece:GridArea::Columns];
         _corner = [self piece:GridArea::Corner];
-        _top.toolTip = @"Стрелка — фильтр. С ⌥ — сразу по значению в текущей строке.\nЩелчок по названию выделит "
-                       @"столбец, двойной щелчок изменит заголовок.";
-        _corner.toolTip = @"Выделить таблицу (⌘A)";
+        [self refreshLanguage];
         _scroll.documentView = _cells;
         for (NSView *v in @[ _scroll, _left, _top, _corner ])
             [self addSubview:v];
@@ -156,6 +165,11 @@ using namespace pk;
                                                  object:_scroll.contentView];
     }
     return self;
+}
+- (void)refreshLanguage {
+    _top.toolTip = PKL(@"Стрелка — фильтр. С ⌥ — сразу по значению в текущей строке.\nЩелчок по названию выделит "
+                       @"столбец, двойной щелчок изменит заголовок.");
+    _corner.toolTip = PKL(@"Выделить таблицу (⌘A)");
 }
 - (void)dealloc {
     [NSNotificationCenter.defaultCenter removeObserver:self];
@@ -268,14 +282,67 @@ using namespace pk;
     } else
         [self refresh];
 }
-- (void)setZoom:(CGFloat)z {
-    [self finishEditing:YES];
-    auto oldRow = _rowH ? floor(_scroll.contentView.bounds.origin.y / _rowH) : 0;
-    auto oldX = _scroll.contentView.bounds.origin.x / _zoom;
-    _zoom = std::clamp<CGFloat>(z, .7, 2);
+- (ZoomPivot)pivotAt:(NSPoint)location {
+    NSPoint pos = _scroll.contentView.bounds.origin;
+    pos.x += MAX(0, location.x - _gutter);
+    pos.y += MAX(0, location.y - _head);
+    return {location, NSMakePoint(pos.x / _zoom, pos.y / _zoom), _zoom};
+}
+- (void)zoomTo:(CGFloat)z around:(ZoomPivot)pivot {
+    if (!std::isfinite(z))
+        return;
+    z = std::clamp<CGFloat>(z, .7, 2);
+    if (fabs(z - _zoom) < .000001)
+        return;
+    _zoom = z;
     [self updateDimensions];
-    [_scroll.contentView scrollToPoint:NSMakePoint(oldX * _zoom, oldRow * _rowH)];
-    [self refresh];
+    if (_editor)
+        [self layoutEditor:_editor inCell:[self boundsOf:_selection.row column:_editingCol]];
+    auto clip = _scroll.contentView;
+    NSRect rect = clip.bounds;
+    rect.origin.x = pivot.document.x * z - MAX(0, pivot.location.x - _gutter);
+    rect.origin.y = pivot.document.y * z - MAX(0, pivot.location.y - _head);
+    [clip scrollToPoint:[clip constrainBoundsRect:rect].origin];
+    [_scroll reflectScrolledClipView:clip];
+    [_delegate gridZoomChanged];
+}
+- (void)pinch:(NSMagnificationGestureRecognizer *)gesture {
+    if (_locked || !_table) {
+        _pinching = NO;
+        return;
+    }
+    switch (gesture.state) {
+    case NSGestureRecognizerStateBegan:
+        _pinching = YES;
+        _pivot = [self pivotAt:[gesture locationInView:self]];
+        break;
+    case NSGestureRecognizerStateChanged:
+    case NSGestureRecognizerStateEnded:
+        if (!_pinching)
+            return;
+        _pinching = gesture.state != NSGestureRecognizerStateEnded;
+        break;
+    case NSGestureRecognizerStateCancelled:
+    case NSGestureRecognizerStateFailed:
+        if (_pinching)
+            [self zoomTo:_pivot.scale around:_pivot];
+        _pinching = NO;
+        return;
+    default:
+        return;
+    }
+    [self zoomTo:_pivot.scale * (1 + gesture.magnification) around:_pivot];
+}
+- (void)setZoom:(CGFloat)z {
+    _pinching = NO;
+    NSPoint center = NSMakePoint(NSMidX(_scroll.frame), NSMidY(_scroll.frame));
+    if (_table && self.rowCount && _selection.col < _widths.size()) {
+        auto cell = [self boundsOf:_selection.row column:_selection.col];
+        auto visible = NSIntersectionRect(cell, _scroll.contentView.bounds);
+        if (!NSIsEmptyRect(visible))
+            center = [_cells convertPoint:NSMakePoint(NSMidX(visible), NSMidY(visible)) toView:self];
+    }
+    [self zoomTo:z around:[self pivotAt:center]];
 }
 - (void)sample:(Id)begin end:(Id)end {
     if (!_table || begin >= end)
@@ -328,12 +395,12 @@ using namespace pk;
     // Filters keep physical row numbers, including a long last row at 200%.
     if (_table)
         _gutter = std::max<CGFloat>(55, ceil(28 + std::to_string(_table->height()).size() * 8 * _zoom));
-    _rowH = round(30 * _zoom);
+    _rowH = 30 * _zoom;
     _head = round((_header ? 37 : 30) * _zoom);
     _x.resize(_widths.size() + 1);
     _x[0] = 0;
     for (size_t c = 0; c < _widths.size(); ++c)
-        _x[c + 1] = _x[c] + round(_widths[c] * _zoom);
+        _x[c + 1] = _x[c] + _widths[c] * _zoom;
     _scroll.verticalLineScroll = _rowH;
     _scroll.horizontalLineScroll = 60;
     self.needsLayout = YES;
@@ -511,7 +578,7 @@ using namespace pk;
         return;
     }
     if (!height) {
-        DrawText(@"Нет подходящих строк", NSMakeRect(sx, sy + 60, NSWidth(viewport), 28),
+        DrawText(PKL(@"Нет подходящих строк"), NSMakeRect(sx, sy + 60, NSWidth(viewport), 28),
                  Font(16, NSFontWeightMedium), Quiet(), NSTextAlignmentCenter);
         return;
     }
@@ -579,12 +646,17 @@ using namespace pk;
 
 - (NSString *)voiceValue {
     if (!self.rowCount)
-        return @"Нет данных";
+        return PKL(@"Нет данных");
     Id r = [self physical:_selection.row], c = _selection.col;
-    Reader reader(*_table);
-    auto text = preview(reader.one(r, c).value_or(View{}), 8192);
-    return [NSString stringWithFormat:@"%@%u, %@, %@", NSStr(columnName(c)), r + (_header ? 0 : 1),
-                                      [self nameAt:c], NSStr(text)];
+    NSString *text = _barDraft;
+    if (_editor && r == _editingRow && c == _editingCol)
+        text = _editor.currentEditor.string ?: _editor.stringValue;
+    if (!text) {
+        Reader reader(*_table);
+        text = NSStr(preview(reader.one(r, c).value_or(View{}), 8192));
+    }
+    return [NSString
+        stringWithFormat:@"%@%u, %@, %@", NSStr(columnName(c)), r + (_header ? 0 : 1), [self nameAt:c], text];
 }
 - (void)select:(Selection)sel reveal:(BOOL)show {
     if (!_table)
@@ -772,6 +844,14 @@ using namespace pk;
     if (self.rowCount)
         [_cells setNeedsDisplayInRect:[self boundsOf:_selection.row column:_selection.col]];
 }
+- (void)layoutEditor:(NSTextField *)field inCell:(NSRect)cell {
+    field.font = _numeric[_editingCol] ? Digits(13 * _zoom) : Font(13 * _zoom);
+    field.currentEditor.font = field.font;
+    CGFloat inset = MAX(3, round(10 * _zoom) - 2);
+    CGFloat height = MIN(_rowH - 4, ceil(field.intrinsicContentSize.height));
+    field.frame = NSMakeRect(NSMinX(cell) + inset, NSMinY(cell) + floor((_rowH - height) / 2),
+                             MAX(8, NSWidth(cell) - 2 * inset), height);
+}
 - (void)edit:(NSString *)seed {
     if (_locked || _editor || !_table || !self.rowCount)
         return;
@@ -794,14 +874,10 @@ using namespace pk;
     field.backgroundColor = Paper();
     field.textColor = Ink();
     field.focusRingType = NSFocusRingTypeNone;
-    field.font = _numeric[_editingCol] ? Digits(13 * _zoom) : Font(13 * _zoom);
     field.alignment = _numeric[_editingCol] ? NSTextAlignmentRight : NSTextAlignmentLeft;
     field.accessibilityLabel = [NSString
-        stringWithFormat:@"Ячейка %@%u", NSStr(columnName(_editingCol)), _editingRow + (_header ? 0 : 1)];
-    CGFloat inset = MAX(3, round(10 * _zoom) - 2);
-    CGFloat height = MIN(_rowH - 4, ceil(field.intrinsicContentSize.height));
-    field.frame = NSMakeRect(NSMinX(cell) + inset, NSMinY(cell) + floor((_rowH - height) / 2),
-                             MAX(8, NSWidth(cell) - 2 * inset), height);
+        stringWithFormat:PKL(@"Ячейка %@%u"), NSStr(columnName(_editingCol)), _editingRow + (_header ? 0 : 1)];
+    [self layoutEditor:field inCell:cell];
     field.stringValue = value;
     field.delegate = self;
     [_cells addSubview:field];

@@ -9,7 +9,7 @@ namespace fs = std::filesystem;
 Rule bind(const Step& step, const Table& t, bool header) {
     Rule result = step.rule;
     if (header != step.header)
-        throw std::runtime_error("Режим заголовков отличается от сохранённой операции.");
+        throw std::runtime_error(pk::tr("Режим заголовков отличается от сохранённой операции."));
     std::unordered_map<string, Id> lookup;
     if (header && !step.bindings.empty()) {
         Reader rd(t);
@@ -29,13 +29,13 @@ Rule bind(const Step& step, const Table& t, bool header) {
         if (k.empty()) {
             if (c < t.width() && blank(t.cell(0, c)))
                 return c;
-            throw std::runtime_error("Столбец без названия изменил положение.");
+            throw std::runtime_error(pk::tr("Столбец без названия изменил положение."));
         }
         auto it = lookup.find(k);
         if (it == lookup.end())
-            throw std::runtime_error("Столбец «" + title + "» не найден.");
+            throw std::runtime_error(pk::tr("Столбец «") + title + pk::tr("» не найден."));
         if (it->second == none)
-            throw std::runtime_error("Заголовок «" + title + "» повторяется.");
+            throw std::runtime_error(pk::tr("Заголовок «") + title + pk::tr("» повторяется."));
         return it->second;
     };
     for (auto& c : result.columns)
@@ -45,7 +45,7 @@ Rule bind(const Step& step, const Table& t, bool header) {
     if (result.order != none && result.op == "dedup" && result.get("style") == "latest")
         result.order = remap(result.order);
     if (!result.preferred.empty())
-        throw std::runtime_error("Ручной выбор строки нельзя повторить в другом файле.");
+        throw std::runtime_error(pk::tr("Ручной выбор строки нельзя повторить в другом файле."));
     for (auto& c : result.conditions)
         c.col = remap(c.col);
     return result;
@@ -53,7 +53,7 @@ Rule bind(const Step& step, const Table& t, bool header) {
 void loadDictionary(Rule& rule, Snapshot ref, bool refHeader, const Cancel& stop) {
     if (!ref || rule.rightColumns.size() != 2 || rule.rightColumns[0] >= ref->width() ||
         rule.rightColumns[1] >= ref->width())
-        throw std::runtime_error("Выберите файл словаря и два столбца.");
+        throw std::runtime_error(pk::tr("Выберите файл словаря и два столбца."));
     Reader rd(*ref);
     for (Id r = refHeader; r < ref->height(); ++r) {
         if (!(r & 1023))
@@ -77,17 +77,17 @@ void summarize(Impact& item, const Plan& p) {
             continue;
         if (d.kind == Kind::Column) {
             item.before = p.header ? string(preview(p.base->cell(0, d.other), 128)) : columnName(d.other);
-            item.after = "Удалён столбец";
+            item.after = pk::tr("Удалён столбец");
         } else if (d.kind == Kind::Remove) {
-            item.before = "Строка " + std::to_string(d.row + !p.header);
-            item.after = "Удалена";
+            item.before = pk::tr("Строка ") + std::to_string(d.row + !p.header);
+            item.after = pk::tr("Удалена");
         } else if (d.count) {
             auto& w = p.edits(d).front();
-            item.before = w.column >= p.base->width() ? "Новый столбец"
+            item.before = w.column >= p.base->width() ? pk::tr("Новый столбец")
                                                       : string(preview(p.base->cell(d.row, w.column), 128));
             item.after = string(preview(p.value(w), 128));
             if (item.after.empty())
-                item.after = "(пусто)";
+                item.after = pk::tr("(пусто)");
         }
         if (!item.after.empty() && (!item.issues || !item.warning.empty()))
             break;
@@ -101,7 +101,7 @@ Snapshot configure(Snapshot input, const Rule& rule) {
         if (sep == "tab")
             sep = "\t";
         if (sep.size() != 1 || View(",;\t|:").find(sep[0]) == View::npos)
-            throw std::runtime_error("Неизвестный разделитель.");
+            throw std::runtime_error(pk::tr("Неизвестный разделитель."));
         f.separator = uint8_t(sep[0]);
         f.directive = false;
     }
@@ -113,7 +113,7 @@ Snapshot configure(Snapshot input, const Rule& rule) {
         else if (encoding == "utf16")
             f.encoding = Encoding::UTF16LE;
         else
-            throw std::runtime_error("Неизвестная кодировка.");
+            throw std::runtime_error(pk::tr("Неизвестная кодировка."));
         f.bom = encoding == "bom" || encoding == "utf16";
     }
     if (line == "lf" || line == "crlf") {
@@ -132,7 +132,7 @@ struct Folder {
     explicit Folder(const string& parent) {
         path = (fs::path(parent) / ".bloodcsv-XXXXXXXX").string();
         if (!mkdtemp(path.data()))
-            throw std::runtime_error("Не удалось создать временную папку.");
+            throw std::runtime_error(pk::tr("Не удалось создать временную папку."));
     }
     ~Folder() {
         if (!committed) {
@@ -142,7 +142,7 @@ struct Folder {
     }
     string file(const string& name) const {
         if (name.empty() || fs::path(name).filename().string() != name || name == "." || name == "..")
-            throw std::runtime_error("Недопустимое имя файла.");
+            throw std::runtime_error(pk::tr("Недопустимое имя файла."));
         return (fs::path(path) / name).string();
     }
     string commit(const string& parent, const string& name) {
@@ -155,13 +155,13 @@ struct Folder {
             if (errno != EEXIST && errno != ENOTEMPTY)
                 break;
         }
-        throw std::runtime_error("Не удалось сохранить папку с результатами.");
+        throw std::runtime_error(pk::tr("Не удалось сохранить папку с результатами."));
     }
 };
 } // namespace
 Run runSteps(Snapshot t, bool header, const std::vector<Step>& steps, const Cancel& stop, const Progress& notify) {
     if (steps.empty() || steps.size() > 100)
-        throw std::runtime_error("Рецепт должен содержать от 1 до 100 шагов.");
+        throw std::runtime_error(pk::tr("Рецепт должен содержать от 1 до 100 шагов."));
     Run result;
     for (size_t i = 0; i < steps.size(); ++i) {
         poll(stop);
@@ -179,10 +179,10 @@ Run runSteps(Snapshot t, bool header, const std::vector<Step>& steps, const Canc
                 t = out;
             } else {
                 if (rule.op == "filter")
-                    throw std::runtime_error("Для отбора в рецепте используйте «Оставить по условию».");
+                    throw std::runtime_error(pk::tr("Для отбора в рецепте используйте «Оставить по условию»."));
                 if (rule.op == "compare" || rule.op == "sync" || rule.flag("fromRef")) {
                     if (!step.reference)
-                        throw std::runtime_error("Выберите второй файл для рецепта.");
+                        throw std::runtime_error(pk::tr("Выберите второй файл для рецепта."));
                     Step right;
                     right.header = step.referenceHeader;
                     right.bindings = step.refBindings;
@@ -199,7 +199,7 @@ Run runSteps(Snapshot t, bool header, const std::vector<Step>& steps, const Canc
                 t = materialize(plan, {}, stop);
             }
         } catch (const std::exception& e) {
-            throw std::runtime_error("Шаг " + std::to_string(i + 1) + " · " + step.name + ". " + e.what());
+            throw std::runtime_error(pk::tr("Шаг ") + std::to_string(i + 1) + " · " + step.name + ". " + e.what());
         }
         result.changed += item.changed;
         result.issues += item.issues;
@@ -227,7 +227,7 @@ Batch previewFolder(const string& path, std::vector<Step> steps, bool header, co
         batch.items.push_back(std::move(item));
     }
     if (batch.items.empty())
-        throw std::runtime_error("В выбранной папке нет CSV или TSV.");
+        throw std::runtime_error(pk::tr("В выбранной папке нет CSV или TSV."));
     std::sort(batch.items.begin(), batch.items.end(), [](auto& a, auto& b) { return a.path < b.path; });
     for (size_t i = 0; i < batch.items.size(); ++i) {
         auto& item = batch.items[i];
@@ -239,7 +239,7 @@ Batch previewFolder(const string& path, std::vector<Step> steps, bool header, co
             item.stamp = t->source->stamp;
             item.rows = t->height() - Id(header);
             if (t->source->malformed)
-                throw std::runtime_error("Незакрытые кавычки.");
+                throw std::runtime_error(pk::tr("Незакрытые кавычки."));
             auto run = runSteps(t, header, batch.steps, stop);
             item.changed = run.changed;
             item.issues = run.issues;
@@ -263,36 +263,36 @@ string saveBatch(const Batch& batch, const string& path, const Cancel& stop, con
             continue;
         auto t = std::make_shared<const Table>(load(file.path, {}, stop));
         if (t->source->stamp != file.stamp)
-            throw std::runtime_error("Один из исходных файлов изменился. Повторите проверку папки.");
+            throw std::runtime_error(pk::tr("Один из исходных файлов изменился. Повторите проверку папки."));
         auto run = runSteps(t, batch.header, batch.steps, stop);
         auto dest = output.file(fs::path(file.path).filename().string());
         save(*run.result, dest, Stamp{}, stop);
     }
     size_t i = 0;
     auto report = makeTable(
-        {"Файл", "Строк", "Изменений", "Предупреждений", "Итог"},
+        {pk::tr("Файл"), pk::tr("Строк"), pk::tr("Изменений"), pk::tr("Предупреждений"), pk::tr("Итог")},
         [&](std::vector<string>& row) {
             if (i == batch.items.size())
                 return false;
             auto& f = batch.items[i++];
             row = {fs::path(f.path).filename().string(), std::to_string(f.rows), std::to_string(f.changed),
-                   std::to_string(f.issues), f.problem.empty() ? "Готово" : f.problem};
+                   std::to_string(f.issues), f.problem.empty() ? pk::tr("Готово") : f.problem};
             return true;
         },
         stop);
-    string name = "Отчёт bloodCSV.csv";
+    string name = pk::tr("Отчёт bloodCSV.csv");
     for (size_t n = 2; fs::exists(output.file(name)); ++n)
-        name = "Отчёт bloodCSV " + std::to_string(n) + ".csv";
+        name = pk::tr("Отчёт bloodCSV ") + std::to_string(n) + ".csv";
     save(*report, output.file(name), Stamp{}, stop);
     poll(stop);
     if (notify)
         notify(batch.items.size(), batch.items.size());
-    return output.commit(path, "bloodCSV — результат");
+    return output.commit(path, pk::tr("bloodCSV — результат"));
 }
 string saveParts(Snapshot t, bool header, const std::vector<Part>& parts, const string& path, const Cancel& stop,
                  const Progress& notify) {
     if (parts.empty())
-        throw std::runtime_error("Нет данных для разбиения.");
+        throw std::runtime_error(pk::tr("Нет данных для разбиения."));
     Folder output(path);
     for (size_t i = 0; i < parts.size(); ++i) {
         poll(stop);
@@ -303,6 +303,6 @@ string saveParts(Snapshot t, bool header, const std::vector<Part>& parts, const 
     if (notify)
         notify(parts.size(), parts.size());
     poll(stop);
-    return output.commit(path, "bloodCSV — части");
+    return output.commit(path, pk::tr("bloodCSV — части"));
 }
 } // namespace pk::studio

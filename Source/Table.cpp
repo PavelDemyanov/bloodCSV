@@ -22,7 +22,7 @@ Id Axis::operator[](Id p) const {
 }
 size_t Axis::split(Id p) {
     if (p > size())
-        throw std::out_of_range("Позиция вне таблицы.");
+        throw std::out_of_range(pk::tr("Позиция вне таблицы."));
     if (p == size())
         return runs.size();
     auto it = std::upper_bound(runs.begin(), runs.end(), p, [](Id k, const Run& run) { return k < run.end; });
@@ -40,7 +40,7 @@ Id Axis::insert(Id p, Id n) {
     if (n == 0)
         return next;
     if (n >= none - next)
-        throw std::runtime_error("Достигнут предел размера таблицы.");
+        throw std::runtime_error(pk::tr("Достигнут предел размера таблицы."));
     auto i = split(p);
     for (size_t j = i; j < runs.size(); ++j)
         runs[j].end += n;
@@ -55,7 +55,7 @@ void Axis::erase(Id p, Id n) {
     if (!n)
         return;
     if (p > size() || n > size() - p)
-        throw std::out_of_range("Позиция вне таблицы.");
+        throw std::out_of_range(pk::tr("Позиция вне таблицы."));
     auto left = split(p);
     auto right = split(p + n);
     runs.erase(runs.begin() + left, runs.begin() + right);
@@ -64,12 +64,12 @@ void Axis::erase(Id p, Id n) {
 }
 void Axis::reorder(std::vector<Id> ids) {
     if (ids.size() != size())
-        throw std::logic_error("Ошибка сортировки.");
+        throw std::logic_error(pk::tr("Ошибка сортировки."));
     project(std::move(ids));
 }
 void Axis::project(std::vector<Id> ids) {
     if (ids.size() > size() || ids.empty())
-        throw std::logic_error("Ошибка диапазона.");
+        throw std::logic_error(pk::tr("Ошибка диапазона."));
     Id n = ids.size();
     runs = {{n, 0, std::make_shared<const std::vector<Id>>(std::move(ids))}};
 }
@@ -146,22 +146,22 @@ string Table::cell(Id r, Id c) const {
 }
 void Table::put(Id r, Id c, Cell value) {
     if (r >= height() || c >= width())
-        throw std::out_of_range("Ячейка вне таблицы.");
+        throw std::out_of_range(pk::tr("Ячейка вне таблицы."));
     if (value && value->find('\0') != string::npos)
-        throw std::runtime_error("В ячейке есть нулевой байт. Удалите его перед вставкой.");
+        throw std::runtime_error(pk::tr("В ячейке есть нулевой байт. Удалите его перед вставкой."));
     edits.edit(rows[r])[cols[c]] = std::move(value);
     if (c == sortColumn)
         sortColumn = none;
 }
 void Table::addRows(Id p, Id n) {
     if (n > maxRows - height())
-        throw std::runtime_error("Слишком много строк.");
+        throw std::runtime_error(pk::tr("Слишком много строк."));
     rows.insert(p, n);
     sortColumn = none;
 }
 void Table::addColumns(Id p, Id n, bool implicit) {
     if (n > maxColumns - width())
-        throw std::runtime_error("Слишком много столбцов.");
+        throw std::runtime_error(pk::tr("Слишком много столбцов."));
     Id id = cols.insert(p, n);
     if (implicit)
         for (Id i = 0; i < n; ++i)
@@ -190,7 +190,7 @@ void Table::shift(Id row, Id col, Id count, bool right) {
     if (!right && col >= end)
         return;
     if (right && count > maxColumns - std::max(end, col))
-        throw std::runtime_error("Слишком много столбцов.");
+        throw std::runtime_error(pk::tr("Слишком много столбцов."));
     std::vector<Cell> saved;
     for (Id c = col; c < end; ++c) {
         if (reader.present(c))
@@ -217,7 +217,7 @@ void Table::shift(Id row, Id col, Id count, bool right) {
 }
 void Table::paste(Id row, Id col, const Table& from, const Cancel& cancel) {
     if (row > height() || col > width() || from.height() > maxRows - row || from.width() > maxColumns - col)
-        throw std::runtime_error("Слишком большая область для вставки.");
+        throw std::runtime_error(pk::tr("Слишком большая область для вставки."));
     if (row + from.height() > height())
         addRows(height(), row + from.height() - height());
     if (col + from.width() > width())
@@ -251,7 +251,7 @@ void Reader::select(Id pos) {
                            fields.size());
     if (count != fields.size()) {
         checkBlood();
-        throw std::runtime_error("Ошибка разделения полей CSV.");
+        throw std::runtime_error(pk::tr("Ошибка разделения полей CSV."));
     }
 }
 bool Reader::original(Id col) const {
@@ -320,7 +320,7 @@ std::optional<View> Reader::one(Id pos, Id col) {
     size_t begin = packed >> 32, end = packed & UINT32_MAX;
     if (begin > end || end > line.size()) {
         checkBlood();
-        throw std::runtime_error("Не удалось определить границы поля.");
+        throw std::runtime_error(pk::tr("Не удалось определить границы поля."));
     }
     return decoded(line.substr(begin, end - begin));
 }

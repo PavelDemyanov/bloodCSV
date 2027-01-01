@@ -25,7 +25,7 @@ std::function<bool(View)> conditionTest(const Condition& c) {
     auto op = c.op;
     if (op == "in") {
         if (c.choices.empty())
-            throw std::runtime_error("Выберите значение.");
+            throw std::runtime_error(pk::tr("Выберите значение."));
         return [s = c.choices](View v) { return s.contains(v); };
     }
     if (op == "empty")
@@ -47,7 +47,7 @@ std::function<bool(View)> conditionTest(const Condition& c) {
         if (c.value.empty()) {
             if (op == "eq" || op == "ne")
                 return [op](View v) { return v.empty() == (op == "eq"); };
-            throw std::runtime_error("Задайте значение для фильтра.");
+            throw std::runtime_error(pk::tr("Задайте значение для фильтра."));
         }
         auto test = predicate({c.value, c.sensitive, op == "eq" || op == "ne", op == "regex" || op == "notRegex"});
         return [test = std::move(test), invert = op == "ne" || op == "excludes" || op == "notRegex"](View v) {
@@ -56,7 +56,7 @@ std::function<bool(View)> conditionTest(const Condition& c) {
     }
     if (op == "starts" || op == "ends") {
         if (c.value.empty())
-            throw std::runtime_error("Введите начало или конец строки.");
+            throw std::runtime_error(pk::tr("Введите начало или конец строки."));
         return [op, sensitive = c.sensitive, s = normalizeKey(c.value, !c.sensitive, false)](View v) {
             string folded;
             if (!sensitive) {
@@ -73,8 +73,8 @@ std::function<bool(View)> conditionTest(const Condition& c) {
         Moment tm;
         bool asNumber = !dateOnly && decimal(c.value, n);
         if (!asNumber && !timestamp(c.value, tm))
-            throw std::runtime_error(dateOnly ? "Введите дату или время."
-                                              : "Для сравнения введите число, дату или время.");
+            throw std::runtime_error(dateOnly ? pk::tr("Введите дату или время.")
+                                              : pk::tr("Для сравнения введите число, дату или время."));
         return [asNumber, op, b = asNumber ? n.value : tm.seconds](View v) {
             double a;
             if (asNumber) {
@@ -99,7 +99,7 @@ std::function<bool(View)> conditionTest(const Condition& c) {
             return a <= b;
         };
     }
-    throw std::runtime_error("Неизвестный тип условия.");
+    throw std::runtime_error(pk::tr("Неизвестный тип условия."));
 }
 
 Fields selectRows(const Table& t, const Scope& s, const Rule& rule, const Cancel& stop) {
@@ -109,7 +109,7 @@ Fields selectRows(const Table& t, const Scope& s, const Rule& rule, const Cancel
     std::vector<std::pair<Id, std::function<bool(View)>>> tests;
     for (const auto& c : rule.conditions) {
         if (c.col >= t.width())
-            throw std::runtime_error("Не найден столбец для условия.");
+            throw std::runtime_error(pk::tr("Не найден столбец для условия."));
         tests.emplace_back(c.col, conditionTest(c));
     }
     if (first >= end)

@@ -21,8 +21,8 @@ static void structural(Plan& p, const Rule& rule, const Cancel& stop) {
             std::erase_if(cols, [&](Id c) { return !blank(rd.value(c)); });
         }
         for (auto c : cols)
-            p.problem(none, "Пуст во всех строках данных", Kind::Column, c);
-        p.hint = "Проверены все строки файла, включая скрытые. Заголовок не учитывается.";
+            p.problem(none, pk::tr("Пуст во всех строках данных"), Kind::Column, c);
+        p.hint = pk::tr("Проверены все строки файла, включая скрытые. Заголовок не учитывается.");
         return;
     }
     for (Id r : p.matched) {
@@ -37,7 +37,7 @@ static void structural(Plan& p, const Rule& rule, const Cancel& stop) {
                 break;
             }
         if (empty)
-            p.problem(r, "Пустая строка", Kind::Remove);
+            p.problem(r, pk::tr("Пустая строка"), Kind::Remove);
     }
 }
 static void validate(Plan& p, const Rule& rule, const Cancel& stop) {
@@ -49,10 +49,10 @@ static void validate(Plan& p, const Rule& rule, const Cancel& stop) {
     bool skip = rule.flag("skipEmpty");
     if (type == "time") {
         if (rule.columns.size() != 1)
-            throw std::runtime_error("Выберите один столбец времени.");
+            throw std::runtime_error(pk::tr("Выберите один столбец времени."));
         const double maxGap = rule.numeric("value", 0);
         if (maxGap < 0)
-            throw std::runtime_error("Порог разрыва не может быть отрицательным.");
+            throw std::runtime_error(pk::tr("Порог разрыва не может быть отрицательным."));
         std::unordered_map<double, Id> seen;
         std::optional<double> last;
         Id previous = none, c = rule.primary();
@@ -62,31 +62,31 @@ static void validate(Plan& p, const Rule& rule, const Cancel& stop) {
                 poll(stop);
             Moment m;
             if (!timestamp(rd.one(r, c).value_or(View{}), m, monthFirst)) {
-                p.problem(r, "Нет временной метки или неверный формат");
+                p.problem(r, pk::tr("Нет временной метки или неверный формат"));
                 continue;
             }
             auto [it, ok] = seen.emplace(m.seconds, r);
             if (!ok)
-                p.problem(r, "Повтор временной метки", Kind::Error, it->second);
+                p.problem(r, pk::tr("Повтор временной метки"), Kind::Error, it->second);
             else if (last && m.seconds < *last)
-                p.problem(r, "Время идёт назад", Kind::Error, previous);
+                p.problem(r, pk::tr("Время идёт назад"), Kind::Error, previous);
             else if (last && maxGap > 0 && m.seconds - *last > maxGap + 0.0000005)
-                p.problem(r, "Разрыв длиннее порога", Kind::Error, previous);
+                p.problem(r, pk::tr("Разрыв длиннее порога"), Kind::Error, previous);
             last = m.seconds;
             previous = r;
         }
-        p.hint = "Проверены повторы, пустые метки и обратный ход времени.";
+        p.hint = pk::tr("Проверены повторы, пустые метки и обратный ход времени.");
         if (maxGap > 0)
-            p.hint += " Порог разрыва — " + renderNumber(maxGap) + " с.";
+            p.hint += pk::tr(" Порог разрыва — ") + renderNumber(maxGap) + pk::tr(" с.");
         return;
     }
     if (type == "regex") {
         auto pattern = rule.get("value");
         if (pattern.empty())
-            throw std::runtime_error("Задайте регулярное выражение для проверки.");
+            throw std::runtime_error(pk::tr("Задайте регулярное выражение для проверки."));
         test = predicate({pattern, !rule.flag("ignoreCase"), true, true});
     } else if (type != "number" && type != "date" && type != "empty" && type != "email" && type != "structure")
-        throw std::runtime_error("Выберите правило проверки.");
+        throw std::runtime_error(pk::tr("Выберите правило проверки."));
     auto fields = rule.columns;
     if (fields.empty() && type != "structure") {
         fields.resize(t.width());
@@ -104,9 +104,10 @@ static void validate(Plan& p, const Rule& rule, const Cancel& stop) {
         rd.select(r);
         if (type == "structure") {
             if (rd.count() != expected)
-                p.problem(r, "Полей " + std::to_string(rd.count()) + ", ожидается " + std::to_string(expected));
+                p.problem(r, pk::tr("Полей ") + std::to_string(rd.count()) + pk::tr(", ожидается ") +
+                                 std::to_string(expected));
             if (t.source->malformed && t.rows[r] + 1 == t.source->records.size())
-                p.problem(r, "Незакрытые кавычки");
+                p.problem(r, pk::tr("Незакрытые кавычки"));
             continue;
         }
         string problems;
@@ -142,11 +143,11 @@ static void validate(Plan& p, const Rule& rule, const Cancel& stop) {
         if (n) {
             if (n > 8)
                 problems += " …";
-            problems += type == "date"     ? " · Неверная дата"
-                        : type == "number" ? " · Не число"
-                        : type == "empty"  ? " · Пусто"
-                        : type == "email"  ? " · Проверьте e-mail"
-                                           : " · Не по образцу";
+            problems += type == "date"     ? pk::tr(" · Неверная дата")
+                        : type == "number" ? pk::tr(" · Не число")
+                        : type == "empty"  ? pk::tr(" · Пусто")
+                        : type == "email"  ? pk::tr(" · Проверьте e-mail")
+                                           : pk::tr(" · Не по образцу");
             p.problem(r, problems);
         }
     }
@@ -170,7 +171,7 @@ static void fill(Plan& p, const Rule& rule, const Cancel& stop) {
             else if (from[j])
                 p.put(d, c, *from[j]);
             else
-                p.problem(r, columnName(c) + " · Нет соседнего значения");
+                p.problem(r, columnName(c) + pk::tr(" · Нет соседнего значения"));
         }
         if (d.count)
             p.finish(d, Kind::Change);
@@ -193,15 +194,15 @@ static bool xValue(Reader& rd, Id row, Id c, double& out) {
 }
 static void signal(Plan& p, const Rule& rule, const Cancel& stop) {
     if (rule.columns.size() != 1)
-        throw std::runtime_error("Выберите один ряд значений.");
+        throw std::runtime_error(pk::tr("Выберите один ряд значений."));
     auto& t = *p.base;
     Reader rd(t);
     Id c = rule.primary(), x = rule.keys.empty() ? none : rule.keys.front();
     if (x != none && (x >= t.width() || x == c))
-        throw std::runtime_error("Проверьте ось времени.");
+        throw std::runtime_error(pk::tr("Проверьте ось времени."));
     auto precision = rule.numeric("precision", 3);
     if (precision < 0 || precision > 12 || std::floor(precision) != precision)
-        throw std::runtime_error("Точность должна быть от 0 до 12.");
+        throw std::runtime_error(pk::tr("Точность должна быть от 0 до 12."));
     auto newName = clean(rule.get("new"));
     bool append = !newName.empty() && (rule.op != "spikes" || rule.get("style") == "replace");
     if (append) {
@@ -221,9 +222,10 @@ static void signal(Plan& p, const Rule& rule, const Cancel& stop) {
                 continue;
             auto d = p.at(r);
             p.put(d, target, rd.one(r, c).value_or(View{}));
-            p.finish(d, Kind::Change, "Исходное значение");
+            p.finish(d, Kind::Change, pk::tr("Исходное значение"));
         }
-        p.hint += " Исправлено точек — " + std::to_string(adjusted.size()) + ". Остальные значения скопированы.";
+        p.hint += pk::tr(" Исправлено точек — ") + std::to_string(adjusted.size()) +
+                  pk::tr(". Остальные значения скопированы.");
     };
     auto write = [&](Id r, double v, bool comma, View note) {
         auto d = p.at(r);
@@ -235,7 +237,7 @@ static void signal(Plan& p, const Rule& rule, const Cancel& stop) {
     if (rule.op == "spikes") {
         double threshold = rule.numeric("value", 0);
         if (threshold <= 0)
-            throw std::runtime_error("Укажите положительный порог отклонения.");
+            throw std::runtime_error(pk::tr("Укажите положительный порог отклонения."));
         bool fix = rule.get("style") == "replace";
         Numeric a, b, v;
         int run = 0;
@@ -251,15 +253,15 @@ static void signal(Plan& p, const Rule& rule, const Cancel& stop) {
                 std::abs(b.value - a.value) >= threshold && std::abs(b.value - v.value) >= threshold) {
                 auto row = p.matched[i - 1];
                 if (fix)
-                    write(row, std::midpoint(a.value, v.value), b.comma, "Пик заменён средним соседей");
+                    write(row, std::midpoint(a.value, v.value), b.comma, pk::tr("Пик заменён средним соседей"));
                 else
-                    p.problem(row, "Резкий скачок относительно обоих соседей");
+                    p.problem(row, pk::tr("Резкий скачок относительно обоих соседей"));
             }
             a = b;
             b = v;
             ++run;
         }
-        p.hint = "Ищем локальный пик или провал с отклонением от обоих соседей не меньше порога.";
+        p.hint = pk::tr("Ищем локальный пик или провал с отклонением от обоих соседей не меньше порога.");
         complete();
         return;
     }
@@ -270,7 +272,7 @@ static void signal(Plan& p, const Rule& rule, const Cancel& stop) {
     bool haveLeft = false;
     const auto limit = rule.numeric("limit", 0);
     if (limit < 0 || std::floor(limit) != limit)
-        throw std::runtime_error("Проверьте длину пропуска.");
+        throw std::runtime_error(pk::tr("Проверьте длину пропуска."));
     while (i < count) {
         if (!(i & 1023))
             poll(stop);
@@ -278,7 +280,7 @@ static void signal(Plan& p, const Rule& rule, const Cancel& stop) {
         if (!blank(v)) {
             haveLeft = decimal(v, left);
             if (!haveLeft)
-                p.problem(p.matched[i], "Не число");
+                p.problem(p.matched[i], pk::tr("Не число"));
             ++i;
             continue;
         }
@@ -311,20 +313,20 @@ static void signal(Plan& p, const Rule& rule, const Cancel& stop) {
                 poll(stop);
             Id row = p.matched[k];
             if (!bounded)
-                p.problem(row, "Нет чисел с двух сторон");
+                p.problem(row, pk::tr("Нет чисел с двух сторон"));
             else if (longGap)
-                p.problem(row, "Пропуск длиннее указанного предела");
+                p.problem(row, pk::tr("Пропуск длиннее указанного предела"));
             else if (!timed)
-                p.problem(row, "Нужна возрастающая ось времени");
+                p.problem(row, pk::tr("Нужна возрастающая ось времени"));
             else {
                 double cur = 0;
                 xValue(rd, row, x, cur);
                 write(row, std::lerp(left.value, right.value, (cur - a) / (b - a)), left.comma,
-                      "Линейная интерполяция");
+                      pk::tr("Линейная интерполяция"));
             }
         }
     }
-    p.hint = "Заполняются только пропуски между двумя числами. Края ряда остаются без изменений.";
+    p.hint = pk::tr("Заполняются только пропуски между двумя числами. Края ряда остаются без изменений.");
     complete();
 }
 } // namespace

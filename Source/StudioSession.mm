@@ -1,4 +1,5 @@
 #import "StudioJSON.h"
+#import "UserFile.h"
 #include <sys/stat.h>
 using namespace pk;
 using namespace pk::studio;
@@ -21,7 +22,7 @@ void Workspace::reset() {
 }
 void Workspace::check(id expected) const {
     if (column(expected) != version)
-        throw std::runtime_error("Данные изменились. Обновите предпросмотр.");
+        throw std::runtime_error(pk::tr("Данные изменились. Обновите предпросмотр."));
 }
 Rule Workspace::read(NSDictionary *m, const Cancel& stop) const {
     auto rule = ruleFrom(m[@"rule"]);
@@ -65,7 +66,7 @@ static NSDictionary *withVersion(NSDictionary *data, size_t version) {
 static string path(NSArray<NSURL *> *urls) {
     auto u = urls.firstObject;
     if (!u || !u.fileURL || !u.fileSystemRepresentation)
-        throw std::runtime_error("Укажите файл или папку.");
+        throw std::runtime_error(pk::tr("Укажите файл или папку."));
     return string(u.fileSystemRepresentation);
 }
 static RowSet exceptions(id array) {
@@ -78,9 +79,9 @@ Stamp Workspace::destination(const string& target) const {
     struct stat status{};
     bool exists = ::lstat(target.c_str(), &status) == 0;
     if (!exists && errno != ENOENT)
-        throw std::runtime_error("Не удалось проверить файл для сохранения.");
+        throw std::runtime_error(pk::tr("Не удалось проверить файл для сохранения."));
     if (exists && !S_ISREG(status.st_mode))
-        throw std::runtime_error("Выберите обычный файл для сохранения.");
+        throw std::runtime_error(pk::tr("Выберите обычный файл для сохранения."));
     auto matches = [&](const string& path) {
         if (path.empty())
             return false;
@@ -97,12 +98,12 @@ Stamp Workspace::destination(const string& target) const {
     };
     if (matches(basePath) || matches(refPath) || sameStamp(base) || sameStamp(ref) ||
         std::any_of(mergedPaths.begin(), mergedPaths.end(), matches))
-        throw std::runtime_error("Для экспорта выберите новое имя. Оригинал останется без изменений.");
+        throw std::runtime_error(pk::tr("Для экспорта выберите новое имя. Оригинал останется без изменений."));
     if (!exists)
         return {};
     auto current = statFile(target);
     if (current.ino != uint64_t(status.st_ino) || current.device != uint64_t(status.st_dev))
-        throw std::runtime_error("Файл изменился. Выберите его ещё раз.");
+        throw std::runtime_error(pk::tr("Файл изменился. Выберите его ещё раз."));
     return current;
 }
 NSDictionary *Workspace::perform(NSDictionary *m, NSArray<NSURL *> *urls, const Cancel& stop,
@@ -116,7 +117,7 @@ NSDictionary *Workspace::perform(NSDictionary *m, NSArray<NSURL *> *urls, const 
     if (cmd == "reference" || cmd == "refHeader") {
         auto incoming = cmd == "reference" ? std::make_shared<const Table>(load(path(urls), {}, stop)) : ref;
         if (!incoming)
-            throw std::runtime_error("Выберите второй файл.");
+            throw std::runtime_error(pk::tr("Выберите второй файл."));
         bool h = cmd == "refHeader" ? flag(m[@"header"]) : incoming->source->header;
         NSMutableDictionary *d = [describe(incoming, h) mutableCopy];
         poll(stop);
@@ -143,13 +144,13 @@ NSDictionary *Workspace::perform(NSDictionary *m, NSArray<NSURL *> *urls, const 
     if (cmd == "inspect") {
         check(m[@"version"]);
         if (!plan)
-            throw std::runtime_error("Обновите предпросмотр.");
+            throw std::runtime_error(pk::tr("Обновите предпросмотр."));
         return inspect(*plan, column(m[@"index"]), column(m[@"page"]), column(m[@"part"]));
     }
     if (cmd == "page") {
         check(m[@"version"]);
         if (!plan)
-            throw std::runtime_error("Обновите предпросмотр.");
+            throw std::runtime_error(pk::tr("Обновите предпросмотр."));
         return page(*plan, text(m[@"category"]), column(m[@"page"]));
     }
     auto recipe = [&] {
@@ -157,9 +158,9 @@ NSDictionary *Workspace::perform(NSDictionary *m, NSArray<NSURL *> *urls, const 
         for (auto& step : steps)
             if (step.rule.op == "compare" || step.rule.op == "sync" || step.rule.flag("fromRef")) {
                 if (!ref)
-                    throw std::runtime_error("Выберите второй файл для рецепта.");
+                    throw std::runtime_error(pk::tr("Выберите второй файл для рецепта."));
                 if (refHeader != step.referenceHeader)
-                    throw std::runtime_error("Проверьте режим заголовков во втором файле.");
+                    throw std::runtime_error(pk::tr("Проверьте режим заголовков во втором файле."));
                 step.reference = ref;
             }
         return steps;
@@ -212,7 +213,7 @@ NSDictionary *Workspace::perform(NSDictionary *m, NSArray<NSURL *> *urls, const 
         else if (cmd == "writeParts" && parts)
             dest = saveParts(base, header, *parts, folder, stop, notify);
         else
-            throw std::runtime_error("Повторите предпросмотр.");
+            throw std::runtime_error(pk::tr("Повторите предпросмотр."));
         return @{@"path" : NSStr(dest)};
     }
     if (cmd == "plot") {
@@ -235,17 +236,17 @@ NSDictionary *Workspace::perform(NSDictionary *m, NSArray<NSURL *> *urls, const 
             else {
                 auto rows = plan->rowsFor(category, exclude);
                 if (rows.empty())
-                    throw std::runtime_error("В выбранной группе нет строк для экспорта.");
+                    throw std::runtime_error(pk::tr("В выбранной группе нет строк для экспорта."));
                 output =
                     category == "extra" ? project(plan->ref, rows, plan->refHeader) : project(base, rows, header);
             }
         } else if (prepared)
             output = prepared;
         if (!output)
-            throw std::runtime_error("Сначала обновите предпросмотр.");
-        save(*output, file, expected, stop);
+            throw std::runtime_error(pk::tr("Сначала обновите предпросмотр."));
+        saveUserFile(*output, file, expected, stop);
         return @{@"path" : NSStr(file)};
     }
-    throw std::runtime_error("Неизвестная команда.");
+    throw std::runtime_error(pk::tr("Неизвестная команда."));
 }
 } // namespace pk::ui

@@ -16,6 +16,7 @@ struct Selection {
 enum class GridArea { Cells, Columns, Rows, Corner };
 @protocol PKGridDelegate
 - (void)gridSelectionChanged;
+- (void)gridZoomChanged;
 - (void)showDraft:(NSString *)draft;
 - (BOOL)hasFindBar;
 - (void)editValue:(NSString *)value row:(pk::Id)physical col:(pk::Id)c;
@@ -54,6 +55,7 @@ enum class GridArea { Cells, Columns, Rows, Corner };
 - (void)select:(Selection)selection reveal:(BOOL)show;
 - (void)selectPhysical:(pk::Id)row column:(pk::Id)col;
 - (void)focus;
+- (void)refreshLanguage;
 - (void)finishEditing:(BOOL)commit;
 - (void)mirrorDraft:(NSString *)draft;
 - (void)edit:(NSString *)seed;

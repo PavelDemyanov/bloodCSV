@@ -128,7 +128,7 @@ std::shared_ptr<Source> readData(std::shared_ptr<Source> src, Options o, const C
     f.separator = dialect & 255;
     f.quote = (dialect >> 8) & 255;
     if (!f.separator || f.separator == '\r' || f.separator == '\n' || f.separator >= 128 || f.separator == f.quote)
-        throw std::runtime_error("Используйте разные символы для разделителя и кавычек.");
+        throw std::runtime_error(pk::tr("Используйте разные символы для разделителя и кавычек."));
     if (data.size() == cursor && f.directive)
         f.line = cursor == 7 ? EOL::CRLF : data[5] == '\r' ? EOL::CR : EOL::LF;
     f.finalEOL = !data.empty() && (data.back() == '\n' || data.back() == '\r');
@@ -149,9 +149,10 @@ std::shared_ptr<Source> readData(std::shared_ptr<Source> src, Options o, const C
         auto n = pk_index(bytes(data), data.size(), cursor, f.separator, f.quote, records.data() + prev, cap);
         checkBlood();
         if (n == 0 || n > cap)
-            throw std::runtime_error("Не удалось построить индекс. Проверьте разделители и размер записи.");
+            throw std::runtime_error(
+                pk::tr("Не удалось построить индекс. Проверьте разделители и размер записи."));
         if (n + prev > maxRows)
-            throw std::runtime_error("Слишком много строк.");
+            throw std::runtime_error(pk::tr("Слишком много строк."));
         records.resize(prev + n);
         for (size_t j = prev; j < prev + n; ++j) {
             auto& rec = records[j];
@@ -160,9 +161,9 @@ std::shared_ptr<Source> readData(std::shared_ptr<Source> src, Options o, const C
                 rec.width &= 0x7fffffff;
             }
             if (rec.width > maxColumns)
-                throw std::runtime_error("Больше 1 048 576 полей в строке. Проверьте формат CSV.");
+                throw std::runtime_error(pk::tr("Больше 1 048 576 полей в строке. Проверьте формат CSV."));
             if (!rec.width || rec.offset != cursor || rec.length > data.size() - cursor)
-                throw std::runtime_error("Повреждён индекс CSV.");
+                throw std::runtime_error(pk::tr("Повреждён индекс CSV."));
             src->width = std::max(src->width, rec.width);
             if (rec.length) {
                 ++nonEmpty;
@@ -185,7 +186,7 @@ std::shared_ptr<Source> readData(std::shared_ptr<Source> src, Options o, const C
                     ++cursor;
                     ++breaks[0];
                 } else
-                    throw std::runtime_error("Некорректная граница записи.");
+                    throw std::runtime_error(pk::tr("Некорректная граница записи."));
             }
         }
         if (prev == 0 && cursor < data.size() && n > 1000) {
@@ -205,7 +206,7 @@ std::shared_ptr<Source> readData(std::shared_ptr<Source> src, Options o, const C
 Stamp statFile(const string& path) {
     struct stat s{};
     if (::stat(path.c_str(), &s))
-        ioError("Не удалось проверить файл");
+        ioError(pk::tr("Не удалось проверить файл"));
     return stampOf(s);
 }
 View Source::originalBreak(Id row) const {
@@ -225,14 +226,14 @@ std::shared_ptr<const Source> parse(string data, Options o, const Cancel& cancel
 std::shared_ptr<const Source> load(const string& path, Options o, const Cancel& cancel) {
     File file(::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK));
     if (file.fd < 0)
-        ioError("Не удалось открыть файл");
+        ioError(pk::tr("Не удалось открыть файл"));
     struct stat st{};
     if (fstat(file.fd, &st))
-        ioError("Не удалось определить размер файла");
+        ioError(pk::tr("Не удалось определить размер файла"));
     if (!S_ISREG(st.st_mode))
-        throw std::runtime_error("Выберите обычный текстовый файл.");
+        throw std::runtime_error(pk::tr("Выберите обычный текстовый файл."));
     if (st.st_size < 0 || uint64_t(st.st_size) > string{}.max_size())
-        throw std::runtime_error("Файл слишком большой.");
+        throw std::runtime_error(pk::tr("Файл слишком большой."));
     auto original = stampOf(st);
     auto src = std::make_shared<Source>();
     const size_t size = original.size;
@@ -242,7 +243,7 @@ std::shared_ptr<const Source> load(const string& path, Options o, const Cancel& 
     if (size >= 1024 * 1024) {
         void *pages = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
         if (pages == MAP_FAILED)
-            ioError("Не удалось выделить память для файла");
+            ioError(pk::tr("Не удалось выделить память для файла"));
         buffer = static_cast<char *>(pages);
         src->backing = std::shared_ptr<char>(buffer, [size](char *data) { munmap(data, size); });
     } else {
@@ -257,13 +258,13 @@ std::shared_ptr<const Source> load(const string& path, Options o, const Cancel& 
         if (n < 0 && errno == EINTR)
             continue;
         if (n < 0)
-            ioError("Не удалось прочитать файл");
+            ioError(pk::tr("Не удалось прочитать файл"));
         if (!n)
-            throw Conflict("Во время чтения файл изменился. Откройте его заново.");
+            throw Conflict(pk::tr("Во время чтения файл изменился. Откройте его заново."));
         done += n;
     }
     if (fstat(file.fd, &st) || stampOf(st) != original)
-        throw Conflict("Во время чтения файл изменился. Откройте его заново.");
+        throw Conflict(pk::tr("Во время чтения файл изменился. Откройте его заново."));
     if (!o.hint) {
         auto ext = path.substr(path.rfind('.') == string::npos ? path.size() : path.rfind('.'));
         for (char& c : ext)
@@ -275,7 +276,7 @@ std::shared_ptr<const Source> load(const string& path, Options o, const Cancel& 
             o.hint = '|';
     }
     if (size >= 1024 * 1024 && mprotect(buffer, size, PROT_READ))
-        ioError("Не удалось защитить память документа");
+        ioError(pk::tr("Не удалось защитить память документа"));
     src->text = View(buffer, size);
     auto s = readData(std::move(src), o, cancel);
     s->stamp = original;
@@ -284,22 +285,23 @@ std::shared_ptr<const Source> load(const string& path, Options o, const Cancel& 
 void appendEncoded(string& dst, View value, const Format& f, bool force) {
     size_t offset = dst.size();
     if (value.size() > (dst.max_size() - offset - 2) / 2)
-        throw std::length_error("Слишком большое значение.");
+        throw std::length_error(pk::tr("Слишком большое значение."));
     dst.resize(offset + value.size() * 2 + 2);
     auto n = pk_encode(bytes(value), value.size(), f.separator, f.quote, force, storage(dst) + offset,
                        dst.size() - offset);
     checkBlood();
     if (n == UINT64_MAX)
-        throw std::runtime_error("В ячейке есть разделитель или перенос строки. Включите кавычки при сохранении.");
+        throw std::runtime_error(
+            pk::tr("В ячейке есть разделитель или перенос строки. Включите кавычки при сохранении."));
     if (n > dst.size() - offset)
-        throw std::runtime_error("Не удалось записать поле CSV.");
+        throw std::runtime_error(pk::tr("Не удалось записать поле CSV."));
     dst.resize(offset + n);
 }
 string serialize(const Table& t, const Cancel& cancel) {
     auto& src = *t.source;
     auto f = t.output;
     if (f.separator == f.quote || !f.separator || f.separator >= 128 || f.separator == '\n' || f.separator == '\r')
-        throw std::runtime_error("Недопустимый разделитель CSV.");
+        throw std::runtime_error(pk::tr("Недопустимый разделитель CSV."));
     bool same = f.separator == src.format.separator && f.quote == src.format.quote;
     bool rawRows = same && t.cols.identity() && t.width() == src.width;
     bool keepBreaks = !t.normalizeLines && f.line == src.format.line;
@@ -346,7 +348,7 @@ string serialize(const Table& t, const Cancel& cancel) {
             if (directive || (!f.bom && out.starts_with("\xef\xbb\xbf"))) {
                 if (!f.quote)
                     throw std::runtime_error(
-                        "Первое значение похоже на служебный заголовок. Включите кавычки при сохранении.");
+                        pk::tr("Первое значение похоже на служебный заголовок. Включите кавычки при сохранении."));
                 out.clear();
                 rd.select(r);
                 for (Id c = 0; c < rd.count(); ++c) {
@@ -383,13 +385,16 @@ Stamp save(const Table& table, const string& path, std::optional<Stamp> expected
     return writeAtomic(out, path, expected, cancel);
 }
 
-Stamp writeAtomic(View out, const string& path, std::optional<Stamp> expected, const Cancel& cancel) {
+Stamp writeAtomic(View out, const string& path, std::optional<Stamp> expected, const Cancel& cancel,
+                  const string& stagingFolder) {
     poll(cancel);
     auto pos = path.rfind('/');
-    string temp = (pos == string::npos ? "" : path.substr(0, pos + 1)) + ".bloodcsv-XXXXXXXX";
+    string parent =
+        stagingFolder.empty() ? (pos == string::npos ? "" : path.substr(0, pos + 1)) : stagingFolder + "/";
+    string temp = parent + ".bloodcsv-XXXXXXXX";
     File target(mkstemp(temp.data()));
     if (target.fd < 0)
-        ioError("Не удалось создать временный файл рядом с оригиналом");
+        ioError(pk::tr("Не удалось создать временный файл рядом с оригиналом"));
     struct Cleanup {
         const string& name;
         bool active = true;
@@ -405,40 +410,40 @@ Stamp writeAtomic(View out, const string& path, std::optional<Stamp> expected, c
         if (n < 0 && errno == EINTR)
             continue;
         if (n <= 0)
-            ioError("Ошибка записи на диск");
+            ioError(pk::tr("Ошибка записи на диск"));
         done += n;
     }
     struct stat existing{};
     bool exists = lstat(path.c_str(), &existing) == 0;
     if (exists && !S_ISREG(existing.st_mode))
-        throw Conflict("Выберите другое имя для сохранения. Путь не является обычным файлом.");
+        throw Conflict(pk::tr("Выберите другое имя для сохранения. Путь не является обычным файлом."));
     const bool mustBeNew = expected && *expected == Stamp{};
     if (expected && (mustBeNew ? exists : (!exists || stampOf(existing) != *expected)))
-        throw Conflict("Файл изменён или удалён другой программой.");
+        throw Conflict(pk::tr("Файл изменён или удалён другой программой."));
     if (exists) {
         File old(::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW));
         if (old.fd >= 0)
             fcopyfile(old.fd, target.fd, nullptr, COPYFILE_XATTR | COPYFILE_ACL);
         if (fchmod(target.fd, existing.st_mode & 0777))
-            ioError("Не удалось сохранить права доступа");
+            ioError(pk::tr("Не удалось сохранить права доступа"));
     }
     if (fsync(target.fd))
-        ioError("Не удалось завершить запись");
+        ioError(pk::tr("Не удалось завершить запись"));
     poll(cancel);
     if (expected && !mustBeNew && (lstat(path.c_str(), &existing) || stampOf(existing) != *expected))
-        throw Conflict("Файл изменён или удалён другой программой.");
+        throw Conflict(pk::tr("Файл изменён или удалён другой программой."));
     if (mustBeNew) {
         if (renamex_np(temp.c_str(), path.c_str(), RENAME_EXCL)) {
             if (errno == EEXIST)
-                throw Conflict("Рядом появился одноимённый файл. Выберите другое имя.");
-            ioError("Не удалось создать файл");
+                throw Conflict(pk::tr("Рядом появился одноимённый файл. Выберите другое имя."));
+            ioError(pk::tr("Не удалось создать файл"));
         }
     } else if (rename(temp.c_str(), path.c_str()))
-        ioError("Не удалось заменить файл");
+        ioError(pk::tr("Не удалось заменить файл"));
     cleanup.active = false;
     struct stat actual{};
     if (fstat(target.fd, &actual))
-        ioError("Не удалось проверить сохранённый файл");
+        ioError(pk::tr("Не удалось проверить сохранённый файл"));
     return stampOf(actual);
 }
 } // namespace pk

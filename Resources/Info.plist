@@ -1,18 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
 <key>CFBundleExecutable</key><string>bloodCSV</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIdentifier</key><string>app.bloodcsv.editor</string>
 <key>CFBundleName</key><string>bloodCSV</string>
 <key>CFBundleDisplayName</key><string>bloodCSV</string>
 <key>CFBundleIconFile</key><string>bloodCSV.icns</string>
-<key>CFBundleShortVersionString</key><string>1.1.1</string>
-<key>CFBundleVersion</key><string>7</string>
-<key>CFBundleDevelopmentRegion</key><string>ru</string>
-<key>CFBundleLocalizations</key><array><string>ru</string></array>
+<key>CFBundleShortVersionString</key><string>1.2.0</string>
+<key>CFBundleVersion</key><string>8</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>ru</string></array>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+<key>ITSAppUsesNonExemptEncryption</key><false/>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>NSSupportsAutomaticTermination</key><false/>
@@ -20,7 +23,7 @@
 <key>CFBundleDocumentTypes</key>
 <array>
 <dict>
-<key>CFBundleTypeName</key><string>Таблица CSV</string>
+<key>CFBundleTypeName</key><string>CSV table</string>
 <key>CFBundleTypeRole</key><string>Editor</string>
 <key>LSHandlerRank</key><string>Alternate</string>
 <key>LSItemContentTypes</key><array>
@@ -34,7 +37,7 @@
 <key>UTImportedTypeDeclarations</key>
 <array><dict>
 <key>UTTypeIdentifier</key><string>app.bloodcsv.text-table</string>
-<key>UTTypeDescription</key><string>Текстовая таблица</string>
+<key>UTTypeDescription</key><string>Delimited text table</string>
 <key>UTTypeConformsTo</key><array><string>public.delimited-values-text</string></array>
 <key>UTTypeTagSpecification</key><dict>
 <key>public.filename-extension</key><array><string>tab</string><string>psv</string><string>dsv</string><string>ssv</string></array>

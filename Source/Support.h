@@ -3,6 +3,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include "Table.hpp"
+#import "Preferences.h"
 
 NSString *NSStr(pk::View value);
 std::string UTF(NSString *value);

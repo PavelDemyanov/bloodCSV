@@ -1,10 +1,10 @@
 .build/bloodCSV Tests.app
-BULK 30 MB | rows 337029 | open 154.87 ms | panel 483.22 ms | first 4.00 ms | total 107.00 ms | apply 353.22 ms | undo 15.81 ms | save 18.69 ms | RSS 371.47 MB
+BULK 30 MB | rows 337029 | open 281.63 ms | panel 544.09 ms | first 4.00 ms | total 115.00 ms | apply 368.09 ms | undo 15.73 ms | save 20.75 ms | RSS 315.95 MB
 PASS 10 UI checks
 Verified 337,029 rewritten prices and all 2,359,203 other fields, including multiline text
-BULK 50 MB | rows 561714 | open 151.69 ms | panel 477.54 ms | first 4.00 ms | total 181.00 ms | apply 404.51 ms | undo 16.00 ms | save 33.26 ms | RSS 457.20 MB
+BULK 50 MB | rows 561714 | open 236.33 ms | panel 540.99 ms | first 5.00 ms | total 188.00 ms | apply 414.13 ms | undo 15.68 ms | save 31.33 ms | RSS 531.32 MB
 PASS 10 UI checks
 Verified 561,714 rewritten prices and all 3,931,998 other fields, including multiline text
-BULK 100 MB | rows 1123421 | open 167.37 ms | panel 479.05 ms | first 4.00 ms | total 343.00 ms | apply 513.54 ms | undo 14.52 ms | save 47.59 ms | RSS 746.01 MB
+BULK 100 MB | rows 1123421 | open 273.27 ms | panel 539.35 ms | first 4.00 ms | total 362.00 ms | apply 558.08 ms | undo 13.96 ms | save 47.48 ms | RSS 755.38 MB
 PASS 10 UI checks
 Verified 1,123,421 rewritten prices and all 7,863,947 other fields, including multiline text

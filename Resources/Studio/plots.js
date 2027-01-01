@@ -20,13 +20,13 @@ function num(v, d = 4) {
   const n = Number(v);
   return (n && Math.abs(n) < 0.0001) || Math.abs(n) > 1e8
     ? n.toExponential(3)
-    : n.toLocaleString("ru-RU", { maximumFractionDigits: d });
+    : n.toLocaleString(uiLocale, { maximumFractionDigits: d });
 }
 function labelX(x, time, span, detail = false) {
   if (!time) return num(x, 5);
   const d = new Date(x * 1000);
   if (!Number.isFinite(d.getTime())) return "";
-  return d.toLocaleString("ru-RU", {
+  return d.toLocaleString(uiLocale, {
     timeZone: "UTC",
     ...((detail && x > 86400) || span >= 86400
       ? { day: "2-digit", month: "2-digit", year: detail ? "numeric" : undefined }
@@ -56,38 +56,38 @@ function renderPlot() {
   if (!good.length) {
     workspace.innerHTML = emptyBox(
       gps ? "location" : "chart",
-      "Нет подходящих точек",
+      uiText("Нет подходящих точек"),
       gps
-        ? "Проверьте широту и долготу в десятичных градусах. Пустые и нулевые пары пропускаются."
-        : "Выберите числовой столбец и проверьте горизонтальную ось.",
+        ? uiText("Проверьте широту и долготу в десятичных градусах. Пустые и нулевые пары пропускаются.")
+        : uiText("Выберите числовой столбец и проверьте горизонтальную ось."),
     );
     return;
   }
   const colors = chartColors();
-  const axis = rule.keys[0] === -1 ? "Номер строки" : colTitle(rule.keys[0]);
+  const axis = rule.keys[0] === -1 ? uiText("Номер строки") : colTitle(rule.keys[0]);
   const legend = gps
     ? ""
-    : `<div class="legend">${graphs.map((g, i) => `<button data-act="legend:${i}" aria-pressed="true" ${g.valid ? "" : "disabled"} title="${esc(colTitle(g.column))} · ${fmt(g.valid)} точек, пропусков ${fmt(g.bad)}"><i class="dot" style="--line-color:${colors[i]}"></i><span class="ellipsis">${esc(colTitle(g.column))}</span></button>`).join("")}</div>`;
+    : `<div class="legend">${graphs.map((g, i) => `<button data-act="legend:${i}" aria-pressed="true" ${g.valid ? "" : "disabled"} title="${esc(colTitle(g.column))} · ${fmt(g.valid)} ${uiText("точек, пропусков")} ${fmt(g.bad)}"><i class="dot" style="--line-color:${colors[i]}"></i><span class="ellipsis">${esc(colTitle(g.column))}</span></button>`).join("")}</div>`;
   const first = good[0];
   const info = gps
-    ? `${fmt(first.valid)} координат · пропущено ${fmt(first.bad)}`
-    : `${axis} · ${fmt(data.matched)} строк${rule.params.normalize ? " · шкала 0–100%" : ""}`;
+    ? `${fmt(first.valid)} ${uiText("координат · пропущено")} ${fmt(first.bad)}`
+    : `${axis} · ${fmt(data.matched)} ${uiText("строк")}${rule.params.normalize ? uiText(" · шкала 0–100%") : ""}`;
   const stats =
     !gps && graphs.length === 1
       ? `<div class="stats">
-      <div><small>Минимум</small><strong class="ellipsis">${num(first.y0)}</strong></div>
-      <div><small>Максимум</small><strong class="ellipsis">${num(first.y1)}</strong></div>
-      <div><small>Измерений</small><strong>${fmt(first.valid)}</strong></div>
-      <div><small>Пропущено</small><strong>${fmt(first.bad)}</strong></div>
+      <div><small>${uiText("Минимум")}</small><strong class="ellipsis">${num(first.y0)}</strong></div>
+      <div><small>${uiText("Максимум")}</small><strong class="ellipsis">${num(first.y1)}</strong></div>
+      <div><small>${uiText("Измерений")}</small><strong>${fmt(first.valid)}</strong></div>
+      <div><small>${uiText("Пропущено")}</small><strong>${fmt(first.bad)}</strong></div>
     </div>`
       : "";
   workspace.innerHTML = `<div class="plotHeader">
-    <div class="titleInfo"><h1 class="ellipsis">${gps ? "Маршрут" : graphs.length === 1 ? esc(colTitle(first.column)) : "Динамика показателей"}</h1>
+    <div class="titleInfo"><h1 class="ellipsis">${gps ? uiText("Маршрут") : graphs.length === 1 ? esc(colTitle(first.column)) : uiText("Динамика показателей")}</h1>
     <small class="ellipsis">${esc(info)}</small></div>
-    <div class="row gap0">${mini("zoom:out", "minus", "Отдалить")}${mini("zoom:in", "plus", "Приблизить")}${mini("zoom:fit", "fit", "Показать весь диапазон")}</div></div>
+    <div class="row gap0">${mini("zoom:out", "minus", uiText("Отдалить"))}${mini("zoom:in", "plus", uiText("Приблизить"))}${mini("zoom:fit", "fit", uiText("Показать весь диапазон"))}</div></div>
     ${legend}
     <div class="plotFrame ${gps ? "map" : ""}"><canvas tabindex="0" role="img" aria-label="${esc(info)}"></canvas><div class="plotTip" hidden></div>
-    ${gps ? '<div class="mapSource">Natural Earth · 1:50m · офлайн</div>' : ""}</div>
+    ${gps ? `<div class="mapSource">${uiText("Natural Earth · 1:50m · офлайн")}</div>` : ""}</div>
     <div class="plotFoot"></div>${stats}`;
   const plot = (plotting = {
     gps,
@@ -223,7 +223,7 @@ function pointerMove(p, e) {
             return `<div class="row"><i class="dot" style="--line-color:${p.colors[i]}"></i><span class="ellipsis">${esc(colTitle(g.column))}</span><b>${num(item[2], 6)}</b></div>`;
           })
           .join("");
-    p.tip.innerHTML = `<strong>Строка ${fmt(point[0])}</strong>${lines}`;
+    p.tip.innerHTML = `<strong>${uiText("Строка")} ${fmt(point[0])}</strong>${lines}`;
     p.tip.hidden = false;
     const w = p.tip.offsetWidth,
       h = p.tip.offsetHeight;
@@ -256,25 +256,25 @@ function pointerUp(p, e) {
 function updatePlotFoot(p) {
   const foot = $(".plotFoot");
   const actions = $("#actions");
-  actions.innerHTML = btn("preview", "Обновить", "reset", "ghost");
+  actions.innerHTML = btn("preview", uiText("Обновить"), "reset", "ghost");
   if (p.selection) {
     const [a, b] = p.selection;
-    foot.innerHTML = `<div class="readout"><span>${esc(labelX(a, p.time, b - a))} — ${esc(labelX(b, p.time, b - a))}</span></div><div class="row">${btn("zoom:range", "Увеличить", "fit", "link")}${mini("clearPlot", "close", "Снять выделение")}</div>`;
-    actions.insertAdjacentHTML("beforeend", btn("range", "Показать строки", "filter", "primary"));
+    foot.innerHTML = `<div class="readout"><span>${esc(labelX(a, p.time, b - a))} — ${esc(labelX(b, p.time, b - a))}</span></div><div class="row">${btn("zoom:range", uiText("Увеличить"), "fit", "link")}${mini("clearPlot", "close", uiText("Снять выделение"))}</div>`;
+    actions.insertAdjacentHTML("beforeend", btn("range", uiText("Показать строки"), "filter", "primary"));
   } else if (p.pinned) {
     const { point, series } = p.pinned;
-    foot.innerHTML = `<div class="readout"><span>Строка ${fmt(point[0])}</span>${p.gps ? num(point[2], 6) + "°, " + num(point[1], 6) + "°" : esc(colTitle(p.graphs[series].column)) + " · " + num(point[2], 6)}</div>${mini("clearPlot", "close", "Снять выделение")}`;
-    actions.insertAdjacentHTML("beforeend", btn("jumpPlot", "К строке", "arrow", "primary"));
+    foot.innerHTML = `<div class="readout"><span>${uiText("Строка")} ${fmt(point[0])}</span>${p.gps ? num(point[2], 6) + "°, " + num(point[1], 6) + "°" : esc(colTitle(p.graphs[series].column)) + " · " + num(point[2], 6)}</div>${mini("clearPlot", "close", uiText("Снять выделение"))}`;
+    actions.insertAdjacentHTML("beforeend", btn("jumpPlot", uiText("К строке"), "arrow", "primary"));
   } else
     foot.innerHTML = note(
       p.gps
-        ? "Потяните карту для перемещения. Нажмите точку маршрута, чтобы перейти к строке."
-        : "Выделите интервал мышью или нажмите точку, чтобы перейти к строке.",
+        ? uiText("Потяните карту для перемещения. Нажмите точку маршрута, чтобы перейти к строке.")
+        : uiText("Выделите интервал мышью или нажмите точку, чтобы перейти к строке."),
     );
   $("#status").textContent =
     fmt(p.graphs[0].valid) +
-    " точек" +
-    (p.graphs[0].valid > p.graphs[0].points.length ? " · показаны экстремумы" : "");
+    uiText(" точек") +
+    (p.graphs[0].valid > p.graphs[0].points.length ? uiText(" · показаны экстремумы") : "");
 }
 function zoomPlot(p, factor, pos) {
   if (p.gps) {
@@ -335,7 +335,7 @@ async function plotAction(el, act, arg) {
     return request(
       "range",
       { ...currentVersion(), rule: packedRule(), scope, min: p.selection[0], max: p.selection[1] },
-      "Выбираем строки…",
+      uiText("Выбираем строки…"),
     );
   }
   updatePlotFoot(p);
@@ -616,7 +616,7 @@ function drawMap(p) {
       c.textBaseline = "alphabetic";
       c.font = "11px -apple-system";
       c.fillStyle = theme("soft");
-      c.fillText(length >= 1000 ? num(length / 1000) + " км" : num(length) + " м", 13, h - 20);
+      c.fillText(length >= 1000 ? num(length / 1000) + uiText(" км") : num(length) + uiText(" м"), 13, h - 20);
     }
     p.baseMap = layer;
     p.mapCache = cacheKey;

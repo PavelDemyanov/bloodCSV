@@ -12,13 +12,13 @@ static string safeName(View value) {
     while (!s.empty() && s.back() == '.')
         s.pop_back();
     auto begin = s.find_first_not_of('.');
-    return begin == string::npos ? "Без значения" : s.substr(begin);
+    return begin == string::npos ? pk::tr("Без значения") : s.substr(begin);
 }
 std::vector<Part> partition(const Table& t, bool header, Id col, Id perPart, const Cancel& stop) {
     if (col == none && !perPart)
-        throw std::runtime_error("Задайте число строк в файле.");
+        throw std::runtime_error(pk::tr("Задайте число строк в файле."));
     if (col != none && col >= t.width())
-        throw std::runtime_error("Столбец разбиения не найден.");
+        throw std::runtime_error(pk::tr("Столбец разбиения не найден."));
     std::unordered_map<string, size_t> indices;
     std::vector<Part> parts;
     Reader rd(t);
@@ -35,9 +35,9 @@ std::vector<Part> partition(const Table& t, bool header, Id col, Id perPart, con
             k = (r - Id(header)) / perPart;
         if (k == parts.size()) {
             if (k >= 10000)
-                throw std::runtime_error("Получится больше 10 000 файлов. Измените разбиение.");
+                throw std::runtime_error(pk::tr("Получится больше 10 000 файлов. Измените разбиение."));
             string name = std::to_string(k + 1);
-            name = "Часть " + string(5 - name.size(), '0') + name;
+            name = pk::tr("Часть ") + string(5 - name.size(), '0') + name;
             if (col != none)
                 name += " — " + safeName(key);
             parts.push_back({name + ".csv", {}});
@@ -49,7 +49,7 @@ std::vector<Part> partition(const Table& t, bool header, Id col, Id perPart, con
 Snapshot mergeTables(Snapshot first, const std::vector<string>& paths, bool header, bool sourceColumn,
                      View firstName, const Cancel& cancel, const Progress& notify) {
     if (!first || paths.empty())
-        throw std::runtime_error("Выберите хотя бы один дополнительный CSV-файл.");
+        throw std::runtime_error(pk::tr("Выберите хотя бы один дополнительный CSV-файл."));
     // Only the current file and one incoming file need to be open. The first
     // pass builds a union of headers, the second writes records in that order.
     struct Input {
@@ -68,7 +68,7 @@ Snapshot mergeTables(Snapshot first, const std::vector<string>& paths, bool head
         string path = i ? paths[i - 1] : string();
         auto t = i ? std::make_shared<const Table>(load(path, {}, cancel)) : first;
         if (t->source->malformed)
-            throw std::runtime_error("В одном из файлов есть незакрытые кавычки.");
+            throw std::runtime_error(pk::tr("В одном из файлов есть незакрытые кавычки."));
         Input f{
             path, i ? std::filesystem::path(path).filename().string() : string(firstName), {}, t->source->stamp};
         std::unordered_set<string> seen;
@@ -80,7 +80,8 @@ Snapshot mergeTables(Snapshot first, const std::vector<string>& paths, bool head
             if (key.empty())
                 key = string("\0", 1) + columnName(c);
             if (!seen.insert(key).second)
-                throw std::runtime_error("Повторяющийся заголовок «" + title + "» в файле " + f.name + ".");
+                throw std::runtime_error(pk::tr("Повторяющийся заголовок «") + title + pk::tr("» в файле ") +
+                                         f.name + ".");
             auto [it, ok] = columns.emplace(key, columns.size());
             if (ok)
                 names.push_back(title);
@@ -88,13 +89,13 @@ Snapshot mergeTables(Snapshot first, const std::vector<string>& paths, bool head
         }
         count += t->height() - Id(header);
         if (count + Id(header) > maxRows || names.size() + sourceColumn > maxColumns)
-            throw std::runtime_error("Превышен размер таблицы.");
+            throw std::runtime_error(pk::tr("Превышен размер таблицы."));
         files.push_back(std::move(f));
     }
     if (sourceColumn) {
-        string name = "Источник";
+        string name = pk::tr("Источник");
         for (Id i = 2; columns.contains(canonicalHeader(name)); ++i)
-            name = "Источник " + std::to_string(i);
+            name = pk::tr("Источник ") + std::to_string(i);
         names.push_back(name);
     }
     size_t i = 0;
@@ -113,7 +114,7 @@ Snapshot mergeTables(Snapshot first, const std::vector<string>& paths, bool head
                 current.reset();
                 current = std::make_shared<const Table>(load(files[i].path, {}, cancel));
                 if (current->source->stamp != files[i].stamp || current->width() != files[i].positions.size())
-                    throw std::runtime_error("Файл изменился в процессе объединения.");
+                    throw std::runtime_error(pk::tr("Файл изменился в процессе объединения."));
                 r = header;
                 reader = std::make_unique<Reader>(*current);
             }

@@ -62,21 +62,21 @@ static NSString *decimalString(double d) {
     heading.frame = NSMakeRect(22, 17, 550, 25);
     heading.toolTip = title;
     [self addSubview:heading];
-    NSString *summary = [NSString stringWithFormat:@"%@   ·   Различных%@ %@   ·   Пустых %@", Rows(d.total),
+    NSString *summary = [NSString stringWithFormat:PKL(@"%@   ·   Различных%@ %@   ·   Пустых %@"), Rows(d.total),
                                                    d.omitted ? @" ≥" : @"", Count(d.items.size()), Count(d.empty)];
     if (d.absent)
-        summary = [summary stringByAppendingFormat:@"   ·   Нет поля %@", Count(d.absent)];
+        summary = [summary stringByAppendingFormat:PKL(@"   ·   Нет поля %@"), Count(d.absent)];
     auto caption = Label(summary, 12.5, NSFontWeightRegular, Quiet());
     caption.frame = NSMakeRect(22, 46, 550, 20);
     [self addSubview:caption];
     caption.toolTip = summary;
     if (d.numbers) {
         NSArray *details = @[
-            [NSString stringWithFormat:@"Чисел %@", Count(d.numbers)],
-            [NSString stringWithFormat:@"Мин. %@", decimalString(d.minimum)],
-            [NSString stringWithFormat:@"Макс. %@", decimalString(d.maximum)],
-            [NSString stringWithFormat:@"Среднее %@", decimalString(d.sum / d.numbers)],
-            [NSString stringWithFormat:@"Сумма %@", decimalString(d.sum)]
+            [NSString stringWithFormat:PKL(@"Чисел %@"), Count(d.numbers)],
+            [NSString stringWithFormat:PKL(@"Мин. %@"), decimalString(d.minimum)],
+            [NSString stringWithFormat:PKL(@"Макс. %@"), decimalString(d.maximum)],
+            [NSString stringWithFormat:PKL(@"Среднее %@"), decimalString(d.sum / d.numbers)],
+            [NSString stringWithFormat:PKL(@"Сумма %@"), decimalString(d.sum)]
         ];
         NSString *all = [details componentsJoinedByString:@"   ·   "];
         auto stats = Label(all, 12, NSFontWeightRegular, Quiet());
@@ -90,15 +90,15 @@ static NSString *decimalString(double d) {
         stats.frame = NSMakeRect(22, 66, 550, 20);
         [self addSubview:stats];
     } else {
-        auto info = Label(@"В начале списка — самые частые значения.", 12, NSFontWeightRegular, Quiet());
+        auto info = Label(PKL(@"В начале списка — самые частые значения."), 12, NSFontWeightRegular, Quiet());
         info.frame = NSMakeRect(22, 66, 550, 20);
         [self addSubview:info];
     }
     _search = [[NSSearchField alloc] initWithFrame:NSMakeRect(20, 96, 378, 27)];
-    _search.placeholderString = @"Найти среди значений";
+    _search.placeholderString = PKL(@"Найти среди значений");
     _search.delegate = self;
     _search.sendsSearchStringImmediately = YES;
-    [_search setAccessibilityLabel:@"Поиск по значениям"];
+    [_search setAccessibilityLabel:PKL(@"Поиск по значениям")];
     [self addSubview:_search];
     _matchCount = Label(@"", 12, NSFontWeightMedium, Quiet());
     _matchCount.alignment = NSTextAlignmentRight;
@@ -118,7 +118,7 @@ static NSString *decimalString(double d) {
     _list.intercellSpacing = NSMakeSize(0, 0);
     _list.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle;
     auto col = [[NSTableColumn alloc] initWithIdentifier:@"value"];
-    col.title = @"Значение и число повторений";
+    col.title = PKL(@"Значение и число повторений");
     col.minWidth = 400;
     col.width = NSWidth(scroller.contentView.bounds);
     [_list addTableColumn:col];
@@ -132,16 +132,16 @@ static NSString *decimalString(double d) {
     _notice = Label(@"", 11.5, NSFontWeightRegular, Quiet());
     _notice.frame = NSMakeRect(22, 402, 550, 19);
     [self addSubview:_notice];
-    auto cancel = Button(@"Закрыть", self, @selector(close:));
+    auto cancel = Button(PKL(@"Закрыть"), self, @selector(close:));
     cancel.keyEquivalent = @"\e";
     cancel.frame = NSMakeRect(14, 434, 112, 33);
-    _merge = Button(@"Заменить…", self, @selector(merge:));
-    _merge.toolTip = @"Выделите несколько вариантов с ⌘ или ⇧ и задайте общее написание";
+    _merge = Button(PKL(@"Заменить…"), self, @selector(merge:));
+    _merge.toolTip = PKL(@"Выделите несколько вариантов с ⌘ или ⇧ и задайте общее написание");
     _merge.frame = NSMakeRect(143, 434, 144, 33);
     [self addSubview:_merge];
-    _jump = Button(@"К строке", self, @selector(jump:));
+    _jump = Button(PKL(@"К строке"), self, @selector(jump:));
     _jump.frame = NSMakeRect(300, 434, 121, 33);
-    _apply = Button(@"Фильтровать", self, @selector(filter:));
+    _apply = Button(PKL(@"Фильтровать"), self, @selector(filter:));
     _apply.frame = NSMakeRect(423, 434, 156, 33);
     _apply.keyEquivalent = @"\r";
     [self addSubview:cancel];
@@ -172,7 +172,7 @@ static NSString *decimalString(double d) {
         return cell;
     auto& entry = _values->items[_visible[row]];
     cell.blank = entry.text.empty();
-    cell.caption = cell.blank ? @"(пустая ячейка)" : DisplayValue(NSStr(entry.text));
+    cell.caption = cell.blank ? PKL(@"(пустая ячейка)") : DisplayValue(NSStr(entry.text));
     cell.amount = Count(entry.count);
     double share = entry.count * 100.0 / _values->total;
     cell.percent = share < .05 ? @"< 0,1%"
@@ -209,7 +209,8 @@ static NSString *decimalString(double d) {
     _apply.enabled = !_scan && self.chosenRow != none;
     _jump.enabled = _apply.enabled && count == 1;
     _merge.enabled = _apply.enabled && count <= 1000;
-    _merge.title = count > 1 ? [NSString stringWithFormat:@"Заменить (%@)…", Count(count)] : @"Заменить…";
+    _merge.title =
+        count > 1 ? [NSString stringWithFormat:PKL(@"Заменить (%@)…"), Count(count)] : PKL(@"Заменить…");
 }
 - (void)refreshList:(std::vector<Id>)items {
     _scan.reset();
@@ -220,16 +221,17 @@ static NSString *decimalString(double d) {
         [_list scrollRowToVisible:0];
     }
     [self updateValueActions];
-    _matchCount.stringValue = [NSString stringWithFormat:@"В списке %@", Count(_visible.size())];
-    _notice.stringValue = _values->omitted ? @"Список ограничен. Для поиска по всем строкам используйте ⌘F."
+    _matchCount.stringValue = [NSString stringWithFormat:PKL(@"В списке %@"), Count(_visible.size())];
+    _notice.stringValue = _values->omitted ? PKL(@"Список ограничен. Для поиска по всем строкам используйте ⌘F.")
                           : _visible.empty()
-                              ? @"Подходящих значений нет."
-                              : @"Выберите варианты с ⌘ или ⇧. Кнопка «Заменить» задаст общее написание.";
+                              ? PKL(@"Подходящих значений нет.")
+                              : PKL(@"Выберите варианты с ⌘ или ⇧. Кнопка «Заменить» задаст общее написание.");
     _notice.toolTip =
         _values->omitted
-            ? [NSString stringWithFormat:
-                            @"За пределами списка осталось %@. Подсчёт повторений для показанных значений полный.",
-                            Rows(_values->omitted)]
+            ? [NSString
+                  stringWithFormat:
+                      PKL(@"За пределами списка осталось %@. Подсчёт повторений для показанных значений полный."),
+                      Rows(_values->omitted)]
             : _notice.stringValue;
 }
 - (void)controlTextDidChange:(NSNotification *)note {
@@ -300,7 +302,7 @@ static NSString *decimalString(double d) {
     Id c = _grid.selection.col, first = _header ? 1 : 0;
     Snapshot data = _table;
     auto visible = _grid.visibleRows;
-    auto flag = [self begin:@"Подсчёт значений…"];
+    auto flag = [self begin:PKL(@"Подсчёт значений…")];
     Worker(^{
         try {
             auto values = std::make_shared<const Distribution>(
@@ -311,14 +313,14 @@ static NSString *decimalString(double d) {
                 Reader header(*data);
                 NSString *name =
                     first ? DisplayValue(NSStr(preview(header.one(0, c).value_or(View{}), 160))) : @"";
-                NSString *title = [NSString stringWithFormat:@"Столбец %@   %@", NSStr(columnName(c)), name];
+                NSString *title = [NSString stringWithFormat:PKL(@"Столбец %@   %@"), NSStr(columnName(c)), name];
                 PKValueBrowser *view = [[PKValueBrowser alloc] initWithValues:values title:title];
                 auto sheet = [[NSPanel alloc] initWithContentRect:view.bounds
                                                         styleMask:NSWindowStyleMaskTitled
                                                           backing:NSBackingStoreBuffered
                                                             defer:NO];
                 sheet.releasedWhenClosed = NO;
-                sheet.title = @"Значения столбца";
+                sheet.title = PKL(@"Значения столбца");
                 sheet.contentView = view;
                 [self.window beginSheet:sheet
                       completionHandler:^(NSModalResponse result) {
@@ -367,7 +369,7 @@ static NSString *decimalString(double d) {
             NSString *why = NSStr(e.what());
             Main(^{
                 if ([self end:flag])
-                    Alert(self.window, @"Не удалось подсчитать значения", why);
+                    Alert(self.window, PKL(@"Не удалось подсчитать значения"), why);
             });
         }
     });

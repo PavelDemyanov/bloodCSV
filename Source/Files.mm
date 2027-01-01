@@ -1,4 +1,5 @@
 #import "Editor.h"
+#import "UserFile.h"
 #import "Format.h"
 using namespace pk;
 
@@ -11,13 +12,14 @@ using namespace pk;
                                                  SepName(f.separator), NSStr(name(f.line))];
         [m addItem:[NSMenuItem sectionHeaderWithTitle:s]];
     }
-    [m addItem:MenuIcon(@"Параметры чтения…", @selector(reopenFile:), @"doc.text.magnifyingglass", self)];
-    [m addItem:MenuIcon(@"Параметры сохранения…", @selector(outputSettings:), @"square.and.arrow.down", self)];
+    [m addItem:MenuIcon(PKL(@"Параметры чтения…"), @selector(reopenFile:), @"doc.text.magnifyingglass", self)];
+    [m addItem:MenuIcon(PKL(@"Параметры сохранения…"), @selector(outputSettings:), @"square.and.arrow.down",
+                        self)];
     [m addItem:NSMenuItem.separatorItem];
-    auto header = Item(@"Первая строка — заголовок", @selector(changeHeader:), @"", self);
+    auto header = Item(PKL(@"Первая строка — заголовок"), @selector(changeHeader:), @"", self);
     header.state = _header ? NSControlStateValueOn : NSControlStateValueOff;
     [m addItem:header];
-    [m addItem:MenuIcon(@"Подобрать ширину столбцов", @selector(fitColumns:), @"arrow.left.and.right", self)];
+    [m addItem:MenuIcon(PKL(@"Подобрать ширину столбцов"), @selector(fitColumns:), @"arrow.left.and.right", self)];
     [m popUpMenuPositioningItem:nil
                      atLocation:NSMakePoint(0, sender == _summary ? 0 : NSHeight(_format.bounds) + 3)
                          inView:sender == _summary ? _summary : _format];
@@ -27,12 +29,12 @@ using namespace pk;
         return;
     auto panel = [[PKFormat alloc] initRead:self.fileURL];
     auto alert = [NSAlert new];
-    alert.messageText = @"Параметры чтения";
+    alert.messageText = PKL(@"Параметры чтения");
     alert.informativeText =
-        @"Проверьте, как разделены строки и столбцы. Файл откроется заново с выбранными параметрами.";
+        PKL(@"Проверьте, как разделены строки и столбцы. Файл откроется заново с выбранными параметрами.");
     alert.accessoryView = panel;
-    [alert addButtonWithTitle:@"Открыть"];
-    [alert addButtonWithTitle:@"Отмена"];
+    [alert addButtonWithTitle:PKL(@"Открыть")];
+    [alert addButtonWithTitle:PKL(@"Отмена")];
     [alert beginSheetModalForWindow:self.window
                   completionHandler:^(NSModalResponse r) {
                       if (r != NSAlertFirstButtonReturn) {
@@ -53,12 +55,13 @@ using namespace pk;
         return;
     [self commitControls];
     if (self.dirty) {
-        Confirm(self.window, @"Прочитать файл заново?",
-                @"При повторном открытии несохранённые изменения и история отмены будут потеряны. Сначала можно "
-                @"сохранить копию через ⇧⌘S.",
-                @"К параметрам чтения", ^{
-                    [self showReader];
-                });
+        Confirm(
+            self.window, PKL(@"Прочитать файл заново?"),
+            PKL(@"При повторном открытии несохранённые изменения и история отмены будут потеряны. Сначала можно "
+                @"сохранить копию через ⇧⌘S."),
+            PKL(@"К параметрам чтения"), ^{
+                [self showReader];
+            });
     } else
         [self showReader];
 }
@@ -68,11 +71,12 @@ using namespace pk;
     [self commitControls];
     auto panel = [[PKFormat alloc] initWrite:_table->output normalized:_table->normalizeLines];
     auto alert = [NSAlert new];
-    alert.messageText = @"Параметры сохранения";
-    alert.informativeText = @"Применятся при следующем сохранении. Чтобы получить отдельный файл, нажмите ⇧⌘S.";
+    alert.messageText = PKL(@"Параметры сохранения");
+    alert.informativeText =
+        PKL(@"Применятся при следующем сохранении. Чтобы получить отдельный файл, нажмите ⇧⌘S.");
     alert.accessoryView = panel;
-    [alert addButtonWithTitle:@"Применить"];
-    [alert addButtonWithTitle:@"Отмена"];
+    [alert addButtonWithTitle:PKL(@"Применить")];
+    [alert addButtonWithTitle:PKL(@"Отмена")];
     [alert beginSheetModalForWindow:self.window
                   completionHandler:^(NSModalResponse r) {
                       if (r != NSAlertFirstButtonReturn || ![panel valid:self.window])
@@ -80,13 +84,13 @@ using namespace pk;
                       Format f = panel.format;
                       bool normalize = panel.normalize;
                       if (f != self->_table->output || normalize != self->_table->normalizeLines) {
-                          [self mutate:@"Формат файла"
+                          [self mutate:PKAction(@"Формат файла")
                                 select:self.grid.selection
                                 change:[=](Table& t) {
                                     t.output = f;
                                     t.normalizeLines = normalize;
                                 }];
-                          [self status:@"Параметры применены. Сохраните файл по ⌘S"];
+                          [self status:PKL(@"Параметры применены. Сохраните файл по ⌘S")];
                           [self focusGrid];
                       }
                   }];
@@ -116,18 +120,18 @@ using namespace pk;
         return;
     }
     if (!self.dirty) {
-        [self status:@"Изменения уже сохранены"];
+        [self status:PKL(@"Изменения уже сохранены")];
         [self finishSaveCallback:YES];
         return;
     }
     if (_table->source->malformed) {
         NSAlert *alert = [NSAlert new];
-        alert.messageText = @"В файле есть незакрытая кавычка";
-        alert.informativeText =
-            @"Проверьте последнюю запись. Можно сохранить изменения отдельно и оставить оригинал без изменений.";
-        [alert addButtonWithTitle:@"Сохранить как…"];
-        [alert addButtonWithTitle:@"Отмена"];
-        [alert addButtonWithTitle:@"Заменить оригинал"];
+        alert.messageText = PKL(@"В файле есть незакрытая кавычка");
+        alert.informativeText = PKL(
+            @"Проверьте последнюю запись. Можно сохранить изменения отдельно и оставить оригинал без изменений.");
+        [alert addButtonWithTitle:PKL(@"Сохранить как…")];
+        [alert addButtonWithTitle:PKL(@"Отмена")];
+        [alert addButtonWithTitle:PKL(@"Заменить оригинал")];
         [alert beginSheetModalForWindow:self.window
                       completionHandler:^(NSModalResponse result) {
                           if (result == NSAlertFirstButtonReturn)
@@ -153,12 +157,16 @@ using namespace pk;
     auto dialog = [NSSavePanel savePanel];
     dialog.canCreateDirectories = YES;
     dialog.extensionHidden = NO;
-    dialog.title = suffix ? @"Экспортировать таблицу" : @"Сохранить как";
-    dialog.prompt = suffix ? @"Экспортировать" : @"Сохранить";
-    NSString *base = self.fileURL ? self.fileURL.lastPathComponent.stringByDeletingPathExtension : @"Таблица";
+    dialog.allowedContentTypes = table->output.separator == '\t'
+                                     ? @[ UTTypeTabSeparatedText, UTTypeCommaSeparatedText ]
+                                     : @[ UTTypeCommaSeparatedText, UTTypeTabSeparatedText ];
+    dialog.allowsOtherFileTypes = YES;
+    dialog.title = suffix ? PKL(@"Экспортировать таблицу") : PKL(@"Сохранить как");
+    dialog.prompt = suffix ? PKL(@"Экспортировать") : PKL(@"Сохранить");
+    NSString *base = self.fileURL ? self.fileURL.lastPathComponent.stringByDeletingPathExtension : PKL(@"Таблица");
     NSString *ext = table->output.separator == '\t' ? @"tsv" : @"csv";
     dialog.nameFieldStringValue = [NSString
-        stringWithFormat:@"%@%@.%@", base, suffix ?: (_sample || !self.fileURL ? @"" : @" — копия"), ext];
+        stringWithFormat:@"%@%@.%@", base, suffix ?: (_sample || !self.fileURL ? @"" : PKL(@" — копия")), ext];
     if (self.fileURL && !_sample)
         dialog.directoryURL = self.fileURL.URLByDeletingLastPathComponent;
 #ifdef BLOODCSV_TESTS
@@ -180,15 +188,15 @@ using namespace pk;
                    if (!url.pathExtension.length) {
                        url = [url URLByAppendingPathExtension:options.format.separator == '\t' ? @"tsv" : @"csv"];
                        if ([NSFileManager.defaultManager fileExistsAtPath:url.path]) {
-                           Alert(self.window, @"Выберите новое имя",
-                                 @"Файл с этим расширением уже существует. Укажите полное имя с расширением в "
-                                 @"диалоге сохранения.");
+                           Alert(self.window, PKL(@"Выберите новое имя"),
+                                 PKL(@"Файл с этим расширением уже существует. Укажите полное имя с расширением в "
+                                     @"диалоге сохранения."));
                            [self finishSaveCallback:NO];
                            return;
                        }
                    }
                    if ((suffix || self->_sample) && [url.path isEqualToString:self.fileURL.path]) {
-                       Alert(self.window, @"Выберите другой файл", @"Оригинал останется без изменений.");
+                       Alert(self.window, PKL(@"Выберите другой файл"), PKL(@"Оригинал останется без изменений."));
                        [self finishSaveCallback:NO];
                        return;
                    }
@@ -220,7 +228,7 @@ using namespace pk;
         cols.push_back(_table->cols[i]);
     t->rows.project(std::move(rows));
     t->cols.project(std::move(cols));
-    [self savePanel:t suffix:@" — выделение"];
+    [self savePanel:t suffix:PKL(@" — выделение")];
 }
 - (void)exportVisible:(id)sender {
     if (!_table || _busy || _waitingFind || !_grid.filtered || !_grid.rowCount)
@@ -237,16 +245,16 @@ using namespace pk;
     for (Id r : visible->rows)
         rows.push_back(_table->rows[r]);
     t->rows.project(std::move(rows));
-    [self savePanel:t suffix:@" — фильтр"];
+    [self savePanel:t suffix:PKL(@" — фильтр")];
 }
 - (void)conflict:(NSURL *)url snapshot:(Snapshot)table {
     auto alert = [NSAlert new];
-    alert.messageText = @"Файл на диске изменился";
-    alert.informativeText = @"Изменения другой программы могут быть потеряны. Сохраните эту версию под другим "
-                            @"именем или подтвердите замену.";
-    [alert addButtonWithTitle:@"Сохранить как…"];
-    [alert addButtonWithTitle:@"Отмена"];
-    auto overwrite = [alert addButtonWithTitle:@"Заменить"];
+    alert.messageText = PKL(@"Файл на диске изменился");
+    alert.informativeText = PKL(@"Изменения другой программы могут быть потеряны. Сохраните эту версию под другим "
+                                @"именем или подтвердите замену.");
+    [alert addButtonWithTitle:PKL(@"Сохранить как…")];
+    [alert addButtonWithTitle:PKL(@"Отмена")];
+    auto overwrite = [alert addButtonWithTitle:PKL(@"Заменить")];
     overwrite.hasDestructiveAction = YES;
     [alert beginSheetModalForWindow:self.window
                   completionHandler:^(NSModalResponse response) {
@@ -263,7 +271,7 @@ using namespace pk;
         [self finishSaveCallback:NO];
         return;
     }
-    auto token = [self begin:@"Сохранение…"];
+    auto token = [self begin:PKL(@"Сохранение…")];
     _saving = YES;
     auto path = string(url.fileSystemRepresentation);
     std::optional<Stamp> expected;
@@ -277,13 +285,13 @@ using namespace pk;
     } catch (const std::exception& e) {
         _saving = NO;
         [self end:token];
-        Alert(self.window, @"Не удалось проверить файл", NSStr(e.what()));
+        Alert(self.window, PKL(@"Не удалось проверить файл"), NSStr(e.what()));
         [self finishSaveCallback:NO];
         return;
     }
     Worker(^{
         try {
-            auto stamp = save(*table, path, expected, token);
+            auto stamp = saveUserFile(*table, path, expected, token);
             Main(^{
                 self->_saving = NO;
                 if (![self end:token])
@@ -305,7 +313,7 @@ using namespace pk;
                     [self refresh];
                 }
                 [self.coordinator rememberURL:url];
-                [self status:exportOnly ? @"Экспорт завершён" : @"Сохранено"];
+                [self status:exportOnly ? PKL(@"Экспорт завершён") : PKL(@"Сохранено")];
                 [self finishSaveCallback:YES];
             });
         } catch (const Cancelled&) {
@@ -323,7 +331,7 @@ using namespace pk;
                 if (check)
                     [self conflict:url snapshot:table];
                 else {
-                    Alert(self.window, @"Сохранение отменено", why);
+                    Alert(self.window, PKL(@"Сохранение отменено"), why);
                     [self finishSaveCallback:NO];
                 }
             });
@@ -332,7 +340,7 @@ using namespace pk;
             Main(^{
                 self->_saving = NO;
                 if ([self end:token]) {
-                    Alert(self.window, @"Не удалось сохранить файл", why);
+                    Alert(self.window, PKL(@"Не удалось сохранить файл"), why);
                     [self finishSaveCallback:NO];
                 }
             });

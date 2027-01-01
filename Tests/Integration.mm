@@ -110,13 +110,18 @@ static void menu(PKEditor *editor, unsigned short keyCode, NSString *letter,
                  NSEventModifierFlags flags = NSEventModifierFlagCommand) {
     BOOL ok = NO;
     if (editor.window.isKeyWindow) {
-        ok = [NSApp.mainMenu performKeyEquivalent:key(editor, keyCode, letter, flags)];
+        // AppKit's charactersIgnoringModifiers preserves Shift, including for Command-Shift-Z.
+        NSString *chars = (flags & NSEventModifierFlagShift) ? letter.uppercaseString : letter;
+        ok = [NSApp.mainMenu performKeyEquivalent:key(editor, keyCode, chars, flags)];
     } else {
         // A background app has no key window. Run the same menu action against this
         // document explicitly so the test cannot send keystrokes to a different app.
         for (NSMenuItem *top in NSApp.mainMenu.itemArray) {
             for (NSMenuItem *item in top.submenu.itemArray) {
-                if ([item.keyEquivalent isEqual:letter] && item.keyEquivalentModifierMask == flags) {
+                BOOL shifted = (flags & NSEventModifierFlagShift) && ![letter isEqual:letter.uppercaseString];
+                NSString *chars = shifted ? letter.uppercaseString : letter;
+                NSEventModifierFlags mask = shifted ? (flags & ~NSEventModifierFlagShift) : flags;
+                if ([item.keyEquivalent isEqual:chars] && item.keyEquivalentModifierMask == mask) {
                     CHECK([editor respondsToSelector:item.action] && [editor validateMenuItem:item]);
                     ok = [NSApp sendAction:item.action to:editor from:item];
                     break;
@@ -175,6 +180,13 @@ static void openShape();
 - (void)verifyFiles;
 - (void)verifyBulk:(double)openMs;
 @end
+@interface PKEditor (PreferencesQA)
+- (void)verifyPreferences;
+- (void)verifyPinch;
+- (void)verifyEnglish;
+- (void)verifyStoreScreens;
+@end
+static void verifyCSVAssociation();
 @interface PKEditor (QA)
 - (void)verifyEditing;
 - (void)verifyQuick;
@@ -719,8 +731,10 @@ static NSTextField *filterCount(NSView *panel) {
                 CHECK(search && table && table.numberOfRows > 10);
                 CHECK(table.selectedRow == 0);
                 shot(sheet, @"07-values");
-                if ([mode isEqualToString:@"values"])
+                if ([mode isEqualToString:@"values"]) {
+                    done();
                     return;
+                }
                 [sheet makeFirstResponder:search];
                 writeText(search, @"кАрЕл");
                 until(
@@ -1288,6 +1302,10 @@ void RunIntegration(PKApp *app) {
         [session openURL:fileInTest(@"book.csv") sample:NO];
         return;
     }
+    if ([mode isEqual:@"association"]) {
+        verifyCSVAssociation();
+        return;
+    }
     if ([mode isEqualToString:@"history"]) {
         auto prefs = NSUserDefaults.standardUserDefaults;
         NSString *key = @"ImportedRecentDocumentPaths";
@@ -1330,7 +1348,7 @@ void RunIntegration(PKApp *app) {
         [session openURL:url(@"Telemetry.csv") sample:NO];
         return;
     }
-    if ([mode isEqualToString:@"roundtrip"] || [mode isEqualToString:@"scroll"]) {
+    if ([mode isEqualToString:@"roundtrip"] || [mode isEqualToString:@"scroll"] || [mode isEqual:@"pinch"]) {
         sequence = 1;
         opened = Clock::now();
         [session openURL:url(@"orders-100.csv") sample:NO];
@@ -1365,6 +1383,14 @@ void EditorReady(PKEditor *editor) {
             [editor verifyLarge:openMs];
         else if ([mode isEqualToString:@"roundtrip"])
             [editor verifyRoundTrip:openMs];
+        else if ([mode isEqual:@"preferences"])
+            [editor verifyPreferences];
+        else if ([mode isEqual:@"pinch"])
+            [editor verifyPinch];
+        else if ([mode isEqual:@"english"])
+            [editor verifyEnglish];
+        else if ([mode hasPrefix:@"store-"])
+            [editor verifyStoreScreens];
         else if ([mode isEqualToString:@"scroll"])
             [editor verifyScroll];
         else if ([mode isEqualToString:@"matrix"])
@@ -1475,6 +1501,8 @@ static void scenarios(WKWebView *web, NSArray<NSArray<NSString *> *> *items, voi
         then();
     });
 }
+#include "PreferencesQA.inc"
+
 @implementation PKEditor (StudioQA)
 - (void)verifyFiles {
     [self.window makeKeyAndOrderFront:nil];

@@ -19,7 +19,7 @@ std::vector<string> titles(const Table& t, bool header) {
 Id resolve(const Table& t, bool header, View ref) {
     auto key = canonicalHeader(ref);
     if (key.empty())
-        throw std::runtime_error("Пустая ссылка на столбец.");
+        throw std::runtime_error(pk::tr("Пустая ссылка на столбец."));
     if (header) {
         Reader rd(t);
         rd.select(0);
@@ -27,8 +27,8 @@ Id resolve(const Table& t, bool header, View ref) {
         for (Id c = 0; c < t.width(); ++c)
             if (canonicalHeader(rd.value(c)) == key) {
                 if (match != none)
-                    throw std::runtime_error("Повторяющийся заголовок «" + string(ref) +
-                                             "». Используйте букву столбца без скобок.");
+                    throw std::runtime_error(pk::tr("Повторяющийся заголовок «") + string(ref) +
+                                             pk::tr("». Используйте букву столбца без скобок."));
                 match = c;
             }
         if (match != none)
@@ -36,14 +36,14 @@ Id resolve(const Table& t, bool header, View ref) {
     }
     if (auto index = columnIndex(key); index && *index < t.width())
         return *index;
-    throw std::runtime_error("Нет столбца «" + string(ref) +
-                             "». Обозначьте столбец буквой или укажите его заголовок.");
+    throw std::runtime_error(pk::tr("Нет столбца «") + string(ref) +
+                             pk::tr("». Обозначьте столбец буквой или укажите его заголовок."));
 }
 // A bounded arithmetic grammar compiled once to postfix instructions.
 // No general-purpose evaluation or system calls are available in formulas.
 Expression::Expression(const Table& t, bool header, View text) {
     if (text.size() > 4096)
-        throw std::runtime_error("Слишком длинная формула.");
+        throw std::runtime_error(pk::tr("Слишком длинная формула."));
     size_t i = 0;
     auto whitespace = [&] {
         while (i < text.size() && std::isspace((unsigned char)text[i]))
@@ -58,12 +58,12 @@ Expression::Expression(const Table& t, bool header, View text) {
         return false;
     };
     auto error = [&]() {
-        throw std::runtime_error("Проверьте формулу около «" + string(preview(text.substr(i), 32)) +
-                                 "». Пример: [Цена] * [Количество].");
+        throw std::runtime_error(pk::tr("Проверьте формулу около «") + string(preview(text.substr(i), 32)) +
+                                 pk::tr("». Пример: [Цена] * [Количество]."));
     };
     std::function<void(int, int)> parse = [&](int strength, int depth) {
         if (depth > 48)
-            throw std::runtime_error("Слишком много вложенных операций.");
+            throw std::runtime_error(pk::tr("Слишком много вложенных операций."));
         whitespace();
         if (i >= text.size())
             error();
@@ -231,7 +231,7 @@ ResultValue ResultValue::skip() {
     return r;
 }
 ResultValue ExampleRule::apply(View value) const {
-    auto bad = []() { return ResultValue::invalid("Не соответствует образцу"); };
+    auto bad = []() { return ResultValue::invalid(pk::tr("Не соответствует образцу")); };
     if (kind == "trim")
         return clean(value, true);
     if (kind == "upper" || kind == "lower" || kind == "title")
@@ -284,12 +284,12 @@ ExampleRule infer(const Pairs& examples) {
     bool modified = false;
     for (auto& [a, b] : examples) {
         if (a.empty() || a.size() > 8192 || b.size() > 8192)
-            throw std::runtime_error("Приведите короткие непустые исходные примеры.");
+            throw std::runtime_error(pk::tr("Приведите короткие непустые исходные примеры."));
         seen.insert(a);
         modified |= a != b;
     }
     if (seen.size() < 2 || !modified)
-        throw std::runtime_error("Нужны два разных примера и хотя бы одно изменение.");
+        throw std::runtime_error(pk::tr("Нужны два разных примера и хотя бы одно изменение."));
     auto fits = [&](const ExampleRule& e) {
         for (auto& [a, b] : examples) {
             auto v = e.apply(a);
@@ -302,24 +302,25 @@ ExampleRule infer(const Pairs& examples) {
     auto pos = a.find(b);
     if (!b.empty() && pos != View::npos && a != b) {
         auto left = a.substr(0, pos), right = a.substr(pos + b.size());
-        string title = left.empty()    ? "Убрать суффикс «" + right + "»"
-                       : right.empty() ? "Убрать префикс «" + left + "»"
-                                       : "Убрать «" + left + "» в начале и «" + right + "» в конце";
+        string title = left.empty() ? pk::tr("Убрать суффикс «") + right + pk::tr("»")
+                       : right.empty()
+                           ? pk::tr("Убрать префикс «") + left + pk::tr("»")
+                           : pk::tr("Убрать «") + left + pk::tr("» в начале и «") + right + pk::tr("» в конце");
         ExampleRule e{"strip", left, right, title};
         if (fits(e))
             return e;
     }
     auto at = b.find(a);
     if (at != View::npos && a != b) {
-        ExampleRule e{"prefix", b.substr(0, at), b.substr(at + a.size()), "Добавить текст по краям"};
+        ExampleRule e{"prefix", b.substr(0, at), b.substr(at + a.size()), pk::tr("Добавить текст по краям")};
         if (fits(e))
             return e;
     }
-    for (auto& [kind, name] : Pairs{{"trim", "Убрать лишние пробелы"},
-                                    {"upper", "Верхний регистр"},
-                                    {"lower", "Нижний регистр"},
-                                    {"title", "С прописной буквы"},
-                                    {"domain", "Домен почты"}}) {
+    for (auto& [kind, name] : Pairs{{"trim", pk::tr("Убрать лишние пробелы")},
+                                    {"upper", pk::tr("Верхний регистр")},
+                                    {"lower", pk::tr("Нижний регистр")},
+                                    {"title", pk::tr("С прописной буквы")},
+                                    {"domain", pk::tr("Домен почты")}}) {
         ExampleRule e{kind, "", "", name};
         if (fits(e))
             return e;
@@ -337,7 +338,8 @@ ExampleRule infer(const Pairs& examples) {
                 ++end;
         }
         auto pre = a.substr(l, pos - l), post = a.substr(h, end - h);
-        ExampleRule e{"between", pre, post, "Взять часть между «" + pre + "» и «" + post + "»"};
+        ExampleRule e{"between", pre, post,
+                      pk::tr("Взять часть между «") + pre + pk::tr("» и «") + post + pk::tr("»")};
         if (fits(e))
             return e;
     }
@@ -352,13 +354,14 @@ ExampleRule infer(const Pairs& examples) {
         --last;
     if (a.size() > first + last) {
         auto x = a.substr(first, a.size() - first - last), y = b.substr(first, b.size() - first - last);
-        ExampleRule e{"replace", x, y, "Заменить первое «" + x + "» на «" + y + "»"};
+        ExampleRule e{"replace", x, y, pk::tr("Заменить первое «") + x + pk::tr("» на «") + y + pk::tr("»")};
         if (fits(e))
             return e;
     }
-    ExampleRule digits{"digits", "", "", "Оставить цифры"};
+    ExampleRule digits{"digits", "", "", pk::tr("Оставить цифры")};
     if (fits(digits))
         return digits;
-    throw std::runtime_error("Нет общего правила для этих примеров. Уточните результат или используйте шаблон.");
+    throw std::runtime_error(
+        pk::tr("Нет общего правила для этих примеров. Уточните результат или используйте шаблон."));
 }
 } // namespace pk::studio

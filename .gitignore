@@ -5,3 +5,12 @@
 __pycache__/
 *.py[cod]
 *.dSYM/
+.vercel/
+*.provisionprofile
+*.mobileprovision
+*.p8
+*.p12
+*.pfx
+*.cer
+*.key
+*.certSigningRequest

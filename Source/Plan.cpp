@@ -5,7 +5,7 @@ namespace pk::studio {
 const char *kindName(Kind k) {
     static const char *names[] = {"Изменить",         "Удалить",  "Проверить", "Оставить",        "Нет во втором",
                                   "Только во втором", "Конфликт", "Совпадает", "Удалить столбец", "Всего"};
-    return names[static_cast<size_t>(k)];
+    return pk::tr(names[static_cast<size_t>(k)]);
 }
 const char *kindId(Kind k) {
     static const char *names[] = {"change", "remove",   "error", "keep",   "missing",
@@ -17,13 +17,13 @@ Delta Plan::at(Id row, Id other) const {
 }
 void Plan::put(Delta& d, Id col, View text) {
     if (col >= maxColumns || text.size() >= none || writes.size() >= none || text.find('\0') != View::npos)
-        throw std::runtime_error("Недопустимый размер или содержимое ячейки.");
+        throw std::runtime_error(pk::tr("Недопустимый размер или содержимое ячейки."));
     if (pool.size() + text.size() > size_t(2) * 1024 * 1024 * 1024)
-        throw std::runtime_error("Результат занимает больше 2 ГБ. Разделите операцию на части.");
+        throw std::runtime_error(pk::tr("Результат занимает больше 2 ГБ. Разделите операцию на части."));
     if (!d.count)
         d.first = Id(writes.size());
     if (size_t(d.first) + d.count != writes.size())
-        throw std::logic_error("Ошибка диапазона изменений.");
+        throw std::logic_error(pk::tr("Ошибка диапазона изменений."));
     writes.push_back({col, Id(text.size()), pool.size()});
     pool += text;
     ++d.count;
@@ -36,13 +36,13 @@ std::span<const Write> Plan::edits(const Delta& d) const {
 }
 void Plan::finish(Delta d, Kind kind, View note) {
     if (deltas.size() >= none)
-        throw std::runtime_error("Слишком много изменений.");
+        throw std::runtime_error(pk::tr("Слишком много изменений."));
     d.kind = kind;
     if (!note.empty()) {
         auto it = noteIDs.find(note);
         if (it == noteIDs.end()) {
             if (notes.size() >= UINT16_MAX)
-                throw std::runtime_error("Слишком много разных предупреждений.");
+                throw std::runtime_error(pk::tr("Слишком много разных предупреждений."));
             notes.emplace_back(note);
             it = noteIDs.emplace(notes.back(), uint16_t(notes.size() - 1)).first;
         }
@@ -53,7 +53,7 @@ void Plan::finish(Delta d, Kind kind, View note) {
         std::sort(start, start + d.count, [](auto& a, auto& b) { return a.column < b.column; });
         for (Id j = 1; j < d.count; ++j)
             if (start[j - 1].column == start[j].column)
-                throw std::runtime_error("Один столбец выбран несколько раз.");
+                throw std::runtime_error(pk::tr("Один столбец выбран несколько раз."));
     }
     deltas.push_back(d);
 }
@@ -106,13 +106,13 @@ Fields Plan::rowsFor(View category, const RowSet& excluded) const {
 
 static void requireColumns(const Fields& cols, Id width, bool required = true) {
     if (required && cols.empty())
-        throw std::runtime_error("Выберите хотя бы один столбец.");
+        throw std::runtime_error(pk::tr("Выберите хотя бы один столбец."));
     std::unordered_set<Id> used;
     for (Id c : cols) {
         if (c >= width)
-            throw std::runtime_error("Один из столбцов отсутствует.");
+            throw std::runtime_error(pk::tr("Один из столбцов отсутствует."));
         if (!used.insert(c).second)
-            throw std::runtime_error("Столбцы не должны повторяться.");
+            throw std::runtime_error(pk::tr("Столбцы не должны повторяться."));
     }
 }
 static void transform(Plan& p, const Rule& rule, const Cancel& stop) {
@@ -122,11 +122,11 @@ static void transform(Plan& p, const Rule& rule, const Cancel& stop) {
     bool computed = rule.op == "formula" || rule.op == "template" || rule.op == "sequence" || rule.op == "uuid";
     requireColumns(rule.columns, t.width(), !(computed && append));
     if ((computed || split) && rule.columns.size() > 1)
-        throw std::runtime_error("Выберите один столбец.");
+        throw std::runtime_error(pk::tr("Выберите один столбец."));
     if (append && t.width() + std::max<size_t>(1, rule.columns.size()) > maxColumns)
-        throw std::runtime_error("Слишком много столбцов.");
+        throw std::runtime_error(pk::tr("Слишком много столбцов."));
     if (split && newName.empty())
-        newName = "Часть";
+        newName = pk::tr("Часть");
     Transformer fn(rule, t, p.header);
     p.hint = fn.hint();
     auto cols = rule.columns.empty() ? Fields{0} : rule.columns;
@@ -159,7 +159,7 @@ static void transform(Plan& p, const Rule& rule, const Cancel& stop) {
             if (!blank(v)) {
                 auto items = fn.split(v);
                 if (items.size() + t.width() > maxColumns)
-                    throw std::runtime_error("Слишком много частей.");
+                    throw std::runtime_error(pk::tr("Слишком много частей."));
                 while (p.added.size() < items.size())
                     p.added.push_back(newName + " " + std::to_string(p.added.size() + 1));
                 for (Id i = 0; i < items.size(); ++i)
@@ -208,7 +208,7 @@ static void transform(Plan& p, const Rule& rule, const Cancel& stop) {
 Plan prepare(Snapshot table, const Scope& s, const Rule& rule, Snapshot other, bool otherHeader,
              const Cancel& stop) {
     if (!table)
-        throw std::runtime_error("Откройте таблицу.");
+        throw std::runtime_error(pk::tr("Откройте таблицу."));
     const auto& op = rule.op;
     Plan p(table, s.header);
     p.ref = std::move(other);
@@ -225,7 +225,7 @@ Plan prepare(Snapshot table, const Scope& s, const Rule& rule, Snapshot other, b
                 if (i < p.matched.size() && p.matched[i] == r)
                     ++i;
                 else
-                    p.problem(r, "Не соответствует условию", Kind::Remove);
+                    p.problem(r, pk::tr("Не соответствует условию"), Kind::Remove);
             }
         } else
             for (Id r : p.matched) {
@@ -242,11 +242,11 @@ Plan prepare(Snapshot table, const Scope& s, const Rule& rule, Snapshot other, b
         group(p, rule, stop);
     } else if (op == "compare" || op == "sync") {
         if (!p.ref)
-            throw std::runtime_error("Откройте второй CSV-файл.");
+            throw std::runtime_error(pk::tr("Откройте второй CSV-файл."));
         requireColumns(rule.keys, table->width());
         requireColumns(rule.rightKeys, p.ref->width());
         if (rule.keys.size() != rule.rightKeys.size())
-            throw std::runtime_error("Сопоставьте ключи двух таблиц.");
+            throw std::runtime_error(pk::tr("Сопоставьте ключи двух таблиц."));
         requireColumns(rule.rightColumns, p.ref->width(), op == "sync");
         Fields dest;
         for (Id c : rule.columns)
@@ -254,7 +254,7 @@ Plan prepare(Snapshot table, const Scope& s, const Rule& rule, Snapshot other, b
                 dest.push_back(c);
         requireColumns(dest, table->width(), false);
         if (rule.columns.size() != rule.rightColumns.size())
-            throw std::runtime_error("Проверьте пары столбцов для обновления.");
+            throw std::runtime_error(pk::tr("Проверьте пары столбцов для обновления."));
         if (op == "compare")
             compare(p, rule, stop);
         else
@@ -267,7 +267,7 @@ Plan prepare(Snapshot table, const Scope& s, const Rule& rule, Snapshot other, b
     } else
         transform(p, rule, stop);
     if (p.added.size() + table->width() > maxColumns)
-        throw std::runtime_error("Слишком много столбцов.");
+        throw std::runtime_error(pk::tr("Слишком много столбцов."));
     p.index(stop);
     return p;
 }
@@ -279,12 +279,12 @@ Snapshot project(Snapshot t, const Fields& rows, bool header) {
         ids.push_back(t->rows[0]);
     for (Id r : rows) {
         if (r >= t->height())
-            throw std::runtime_error("Строка вне диапазона.");
+            throw std::runtime_error(pk::tr("Строка вне диапазона."));
         if (!header || r)
             ids.push_back(t->rows[r]);
     }
     if (ids.empty())
-        throw std::runtime_error("Нет строк для экспорта.");
+        throw std::runtime_error(pk::tr("Нет строк для экспорта."));
     auto out = std::make_shared<Table>(*t);
     out->rows.project(std::move(ids));
     return out;
@@ -320,7 +320,7 @@ Snapshot makeTable(const std::vector<string>& header, const std::function<bool(s
     }
     auto t = std::make_shared<Table>(parse(std::move(data), {Encoding::UTF8, ',', '"', 0, false}, stop));
     if (count && t->height() != count)
-        throw std::runtime_error("Неверное число строк в результате.");
+        throw std::runtime_error(pk::tr("Неверное число строк в результате."));
     return t;
 }
 
@@ -331,7 +331,8 @@ Snapshot audit(const Plan& p, View category, const RowSet& excluded, const Cance
     Reader rd(*p.base);
     size_t pos = 0;
     return makeTable(
-        {"Статус", "Строка", "Строка 2", "Столбец", "Было", "Стало", "Комментарий"},
+        {pk::tr("Статус"), pk::tr("Строка"), pk::tr("Строка 2"), pk::tr("Столбец"), pk::tr("Было"),
+         pk::tr("Стало"), pk::tr("Комментарий")},
         [&](std::vector<string>& row) {
             while (i < p.deltas.size()) {
                 if (!(i & 1023))
@@ -393,7 +394,7 @@ static Snapshot compact(const Plan& p, const RowSet& excluded, const Cancel& sto
                     remove = true;
                 else if (d.kind == Kind::Change) {
                     if (!changes.empty())
-                        throw std::logic_error("Повторная правка строки.");
+                        throw std::logic_error(pk::tr("Повторная правка строки."));
                     changes = p.edits(d);
                 }
             }
@@ -435,7 +436,8 @@ static Snapshot compact(const Plan& p, const RowSet& excluded, const Cancel& sto
     auto out =
         std::make_shared<Table>(parse(std::move(data), {Encoding::UTF8, f.separator, f.quote, 0, false}, stop));
     if (out->height() != std::max<Id>(1, height) || out->width() > width)
-        throw std::runtime_error("Не удалось сохранить структуру таблицы. Проверьте разделители и кавычки.");
+        throw std::runtime_error(
+            pk::tr("Не удалось сохранить структуру таблицы. Проверьте разделители и кавычки."));
     if (out->width() < width)
         out->addColumns(out->width(), width - out->width(), true);
     out->output = t.output;
@@ -446,7 +448,7 @@ static Snapshot compact(const Plan& p, const RowSet& excluded, const Cancel& sto
 Snapshot materialize(const Plan& p, const RowSet& excluded, const Cancel& stop) {
     poll(stop);
     if (!excluded.empty() && !p.canExclude)
-        throw std::runtime_error("Не разделяйте взаимосвязанные правки.");
+        throw std::runtime_error(pk::tr("Не разделяйте взаимосвязанные правки."));
     size_t edits = 0, applied = 0;
     for (Id i = 0; i < p.deltas.size(); ++i)
         if (p.deltas[i].changes() && !excluded.contains(i)) {
@@ -504,7 +506,7 @@ Snapshot materialize(const Plan& p, const RowSet& excluded, const Cancel& stop) 
     if (!columns.empty()) {
         std::sort(columns.begin(), columns.end());
         if (!drop(columns, out->cols))
-            throw std::runtime_error("В таблице должен остаться хотя бы один столбец.");
+            throw std::runtime_error(pk::tr("В таблице должен остаться хотя бы один столбец."));
         out->sortColumn = none;
     }
     return out;

@@ -7,7 +7,7 @@ const esc = (v) =>
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
-const fmt = (v) => Number(v || 0).toLocaleString("ru-RU", { maximumFractionDigits: 4 });
+const fmt = (v) => Number(v || 0).toLocaleString(uiLocale, { maximumFractionDigits: 4 });
 const val = (v) => (v == null ? "" : String(v));
 const btn = (action, title, glyph = "", cls = "", more = "") =>
   `<button data-act="${esc(action)}" class="${cls}" ${more}>${glyph ? icon(glyph) : ""}${esc(title)}</button>`;
@@ -25,11 +25,11 @@ const locate = (needle, list = doc.columns) => list.find((c) => needle.test(fold
 const col = (id, file = doc) => file?.columns.find((c) => c.id === id);
 const colTitle = (id, file = doc) => {
   const c = col(id, file);
-  return c?.title || c?.letter || "Столбец";
+  return c?.title || c?.letter || uiText("Столбец");
 };
 const colFull = (id, file = doc) => {
   const c = col(id, file);
-  return c?.title ? c.letter + "  " + c.title : c?.letter || "Выбрать";
+  return c?.title ? c.letter + "  " + c.title : c?.letter || uiText("Выбрать");
 };
 const field = (label, inside, note = "") =>
   `<div class="field"><span>${esc(label)}</span>${inside}${note ? `<span class="note">${esc(note)}</span>` : ""}</div>`;
@@ -157,7 +157,7 @@ function createRule(op, keepConditions = false) {
   }
   if (op === "split") {
     p.style = "words";
-    p.new = "Часть";
+    p.new = uiText("Часть");
   }
   if (op === "spikes") {
     p.style = "report";
@@ -195,13 +195,13 @@ function createRule(op, keepConditions = false) {
   adding = [...computed, "between", "domain", "example"].includes(op);
   if (adding)
     p.new = {
-      formula: "Результат",
-      template: "Объединено",
+      formula: uiText("Результат"),
+      template: uiText("Объединено"),
       sequence: "№",
       uuid: "ID",
-      between: "Фрагмент",
-      domain: "Домен",
-      example: "Результат",
+      between: uiText("Фрагмент"),
+      domain: uiText("Домен"),
+      example: uiText("Результат"),
     }[op];
   rule = r;
 }
@@ -250,13 +250,13 @@ function invalidate() {
 }
 function renderHeader() {
   $("#file").innerHTML =
-    `<div class="fileMark">${icon("grid")}</div><div class="grow"><b class="ellipsis" title="${esc(doc.name)}">${esc(doc.name)}</b><small class="ellipsis">${fmt(doc.height)} строк · ${fmt(doc.width)} столбцов · ${esc(doc.encoding)}</small></div>`;
+    `<div class="fileMark">${icon("grid")}</div><div class="grow"><b class="ellipsis" title="${esc(doc.name)}">${esc(doc.name)}</b><small class="ellipsis">${fmt(doc.height)} ${uiText("строк ·")} ${fmt(doc.width)} ${uiText("столбцов ·")} ${esc(doc.encoding)}</small></div>`;
   // Keep a way back to a graph only in a sheet where it was explicitly opened.
   $("#tabs").innerHTML = tabs
     .filter(([id]) => id !== "chart" || tab === "chart" || lastEdits.chart)
     .map(([id, label, glyph]) => btn("tab:" + id, label, glyph, "", `role="tab" aria-selected="${tab === id}"`))
     .join("");
-  $("#assistant").innerHTML = icon("spark") + "<span>Помощник</span>";
+  $("#assistant").innerHTML = icon("spark") + `<span>${uiText("Помощник")}</span>`;
 }
 function renderAll(reset = false) {
   renderHeader();
@@ -316,8 +316,8 @@ function notice(text, mode = "", reveal = false) {
   box.innerHTML =
     icon(mode === "error" ? "warning" : "check") +
     `<span>${esc(text)}</span>` +
-    (reveal ? btn("reveal", "В Finder", "", "link") : "") +
-    mini("hide", "close", "Закрыть");
+    (reveal ? btn("reveal", uiText("В Finder"), "", "link") : "") +
+    mini("hide", "close", uiText("Закрыть"));
   if (mode !== "error") noticeTimer = setTimeout(hideNotice, reveal ? 12000 : 4600);
 }
 function handleError(e) {
@@ -335,7 +335,7 @@ function guard(fn) {
     }
   };
 }
-async function request(cmd, args = {}, label = "Расчёт…", automatic = false) {
+async function request(cmd, args = {}, label = uiText("Расчёт…"), automatic = false) {
   if (task) return null;
   clearTimeout(autoTimer);
   autoPending = false;
@@ -349,7 +349,7 @@ async function request(cmd, args = {}, label = "Расчёт…", automatic = fa
   $("#cancel").disabled = false;
   busyTimer = setTimeout(() => {
     if (automatic) {
-      $("#status").innerHTML = btn("stopAuto", "Отменить расчёт", "", "link");
+      $("#status").innerHTML = btn("stopAuto", uiText("Отменить расчёт"), "", "link");
       $("#status button").onclick = cancelTask;
     } else $("#busy").hidden = false;
   }, 180);
@@ -371,7 +371,7 @@ async function request(cmd, args = {}, label = "Расчёт…", automatic = fa
     }
   }
 }
-window.progress = (n, total) => ($("#activity").textContent = `Обработано ${fmt(n)} из ${fmt(total)}`);
+window.progress = (n, total) => ($("#activity").textContent = `${uiText("Обработано")} ${fmt(n)} ${uiText("из")} ${fmt(total)}`);
 function dismissPop() {
   $("#veil").hidden = true;
   $("#veil").className = "";
@@ -413,7 +413,7 @@ function picker(
     query = "",
     many = false,
     selected = [],
-    label = "Поиск",
+    label = uiText("Поиск"),
     width = 330,
     search = true,
     max = Infinity,
@@ -427,7 +427,7 @@ function picker(
     ? `<div class="search"><input type="search" class="filterInput" placeholder="${esc(label)}" aria-label="${esc(label)}" value="${esc(query)}" autocomplete="off"></div>`
     : "";
   const footer = many
-    ? `<div class="popFoot spread">${btn("none", "Снять все", "", "link")}<span class="small" id="amount"></span>${btn("done", "Готово", "", "primary")}</div>`
+    ? `<div class="popFoot spread">${btn("none", uiText("Снять все"), "", "link")}<span class="small" id="amount"></span>${btn("done", uiText("Готово"), "", "primary")}</div>`
     : "";
   popup(anchor, searchBar + `<div class="choices"></div>` + footer, width, search ? 408 : 372);
   const choices = $("#pop .choices");
@@ -452,14 +452,14 @@ function picker(
         ${o.sub ? `<small class="ellipsis">${esc(o.sub)}</small>` : ""}${chosen.has(o.id) ? icon("check") : ""}</button>`
           );
         })
-        .join("") || '<p class="note">Совпадений нет</p>';
+        .join("") || `<p class="note">${uiText("Совпадений нет")}</p>`;
     if (filtered.length > limit)
       choices.insertAdjacentHTML(
         "beforeend",
-        '<p class="note">Уточните запрос, чтобы увидеть остальные варианты.</p>',
+        `<p class="note">${uiText("Уточните запрос, чтобы увидеть остальные варианты.")}</p>`,
       );
     if (many) {
-      $("#amount").textContent = "Выбрано " + fmt(chosen.size);
+      $("#amount").textContent = uiText("Выбрано ") + fmt(chosen.size);
       $('#pop [data-act="done"]').disabled = !allowEmpty && !chosen.size;
     }
   }
@@ -470,7 +470,7 @@ function picker(
       if (chosen.has(item.id)) chosen.delete(item.id);
       else if (chosen.size < max) chosen.add(item.id);
       else {
-        $("#amount").textContent = "Не более " + max;
+        $("#amount").textContent = uiText("Не более ") + max;
         return;
       }
       const top = choices.scrollTop;
@@ -536,7 +536,7 @@ async function chooseColumn(anchor, selected, onSelect, options = {}) {
   const file = options.file || doc;
   if (file === doc && doc.width > doc.columns.length && doc.width <= 32768) {
     for (let start = 4096; start < doc.width; start += 4096) {
-      const page = await request("describe", { start }, "Загружаем заголовки…");
+      const page = await request("describe", { start }, uiText("Загружаем заголовки…"));
       if (!page) return;
       const seen = new Set(doc.columns.map((c) => c.id));
       doc.columns.push(...page.columns.filter((c) => !seen.has(c.id)));
@@ -546,13 +546,13 @@ async function chooseColumn(anchor, selected, onSelect, options = {}) {
   const items = file.columns.map((c) => ({
     id: c.id,
     letter: c.letter,
-    label: c.title || "Без названия",
+    label: c.title || uiText("Без названия"),
     sub: c.sample,
     tip: colFull(c.id, file),
   }));
   if (options.extra) items.unshift({ id: -1, label: options.extra, glyph: options.glyph || "plus" });
   picker(anchor, items, onSelect, {
-    label: "Название или буква столбца",
+    label: uiText("Название или буква столбца"),
     selected: Array.isArray(selected) ? selected : [selected],
     many: !!options.many,
     max: options.max ?? Infinity,
@@ -562,7 +562,7 @@ async function chooseColumn(anchor, selected, onSelect, options = {}) {
 function confirmDialog(title, message, ok, onConfirm) {
   popup(
     null,
-    `<div class="content"><h2>${esc(title)}</h2><p>${esc(message)}</p><div class="row" style="justify-content:flex-end">${btn("cancel", "Отмена")}${btn("yes", ok, "", "primary")}</div></div>`,
+    `<div class="content"><h2>${esc(title)}</h2><p>${esc(message)}</p><div class="row" style="justify-content:flex-end">${btn("cancel", uiText("Отмена"))}${btn("yes", ok, "", "primary")}</div></div>`,
     400,
     480,
   );
@@ -576,7 +576,7 @@ function confirmDialog(title, message, ok, onConfirm) {
 function nameDialog(title, defaultText, onSave) {
   popup(
     null,
-    `<div class="content"><h2>${esc(title)}</h2><input placeholder="Название" maxlength="96" value="${esc(defaultText)}"><div class="row" style="justify-content:flex-end">${btn("cancel", "Отмена")}${btn("ok", "Сохранить", "", "primary")}</div></div>`,
+    `<div class="content"><h2>${esc(title)}</h2><input placeholder="${uiText("Название")}" maxlength="96" value="${esc(defaultText)}"><div class="row" style="justify-content:flex-end">${btn("cancel", uiText("Отмена"))}${btn("ok", uiText("Сохранить"), "", "primary")}</div></div>`,
     375,
     250,
   );
@@ -601,7 +601,7 @@ function nameDialog(title, defaultText, onSave) {
 }
 async function persist() {
   const data = await send("library", { library });
-  if (data) notice("Сохранено на этом Mac", "success");
+  if (data) notice(uiText("Сохранено на этом Mac"), "success");
 }
 document.addEventListener(
   "keydown",
@@ -660,7 +660,7 @@ document.addEventListener(
 async function cancelTask() {
   if (!task) return;
   $("#cancel").disabled = true;
-  $("#activity").textContent = "Отмена…";
+  $("#activity").textContent = uiText("Отмена…");
   await send("cancel");
 }
 document.addEventListener(

@@ -27,6 +27,7 @@ static void flat(NSTextField *v) {
                                                   defer:NO];
     if ((self = [super initWithWindow:window])) {
         _coordinator = owner;
+        _historyLimit = PKHistoryLimit();
         window.releasedWhenClosed = NO;
         window.delegate = self;
         window.title = @"bloodCSV";
@@ -78,80 +79,68 @@ static void flat(NSTextField *v) {
     _cover = [[PKPane alloc] initWithStyle:PKLight];
     _cover.hidden = YES;
     attach(_root, @[ _toolbar, _searchRow, _replaceRow, _formula, _grid, _foot, _cover ]);
-    _open = Tool(@"folder", @"", @"Открыть файл  ⌘O", NSApp.delegate, @selector(openDocument:));
-    _save = Tool(@"square.and.arrow.down", @"", @"Сохранить  ⌘S", self, @selector(saveFile:));
-    _undoTool = Tool(@"arrow.uturn.backward", @"", @"Отменить  ⌘Z", self, @selector(undoChange:));
-    _redoTool = Tool(@"arrow.uturn.forward", @"", @"Повторить  ⇧⌘Z", self, @selector(redoChange:));
-    _insert = Tool(@"plus", @"Вставить", @"Добавить строку, столбец или ячейку", self, @selector(showInsert:));
+    _open = Tool(@"folder", @"", @"", NSApp.delegate, @selector(openDocument:));
+    _save = Tool(@"square.and.arrow.down", @"", @"", self, @selector(saveFile:));
+    _undoTool = Tool(@"arrow.uturn.backward", @"", @"", self, @selector(undoChange:));
+    _redoTool = Tool(@"arrow.uturn.forward", @"", @"", self, @selector(redoChange:));
+    _insert = Tool(@"plus", @"", @"", self, @selector(showInsert:));
     _insert.arrow = YES;
-    _sort = Tool(@"arrow.up.arrow.down", @"", @"По возрастанию. Нажмите ещё раз для обратного порядка", self,
-                 @selector(toggleSort:));
-    _quickTool = Tool(@"line.3.horizontal.decrease", @"Фильтр",
-                      @"Фильтр столбца  ⌥↓\n⌥ + щелчок по стрелке в заголовке сразу оставит строки с текущим "
-                      @"значением. Повторный щелчок с ⌥ снимет фильтр.",
-                      self, @selector(filterCurrentColumn:));
-    _clearFilters = Tool(@"xmark", @"Снять фильтры", @"Снять все фильтры", self, @selector(clearFilters:));
+    _sort = Tool(@"arrow.up.arrow.down", @"", @"", self, @selector(toggleSort:));
+    _quickTool = Tool(@"line.3.horizontal.decrease", @"", @"", self, @selector(filterCurrentColumn:));
+    _clearFilters = Tool(@"xmark", @"", @"", self, @selector(clearFilters:));
     _clearFilters.selected = YES;
     _clearFilters.textSize = 12;
     _clearFilters.iconSize = 13;
     _clearFilters.hidden = YES;
-    _bulk = Tool(@"wand.and.stars", @"Массовая правка", @"Массовая правка с предпросмотром  ⇧⌘M", self,
-                 @selector(openStudio:));
+    _bulk = Tool(@"wand.and.stars", @"", @"", self, @selector(openStudio:));
     _bulk.primary = YES;
     _bulk.textSize = 12.5;
     _bulk.iconSize = 14;
-    _format = Tool(@"slider.horizontal.3", @"Формат", @"Чтение и сохранение CSV", self, @selector(showFormat:));
+    _format = Tool(@"slider.horizontal.3", @"", @"", self, @selector(showFormat:));
     _format.arrow = YES;
     _sep1 = Divider();
     _sep2 = Divider();
     _sep3 = Divider();
     _sep4 = Divider();
     _sep5 = Divider();
-    _frequencies = Tool(@"list.number", @"Значения", @"Значения выбранного столбца и число повторений  ⌥⌘I",
-                        self, @selector(inspectColumn:));
+    _frequencies = Tool(@"list.number", @"", @"", self, @selector(inspectColumn:));
     _search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
     _search.font = Font(13);
     _search.controlSize = NSControlSizeRegular;
-    _search.placeholderString = @"Найти в таблице   ⌘F";
     _search.delegate = self;
     _search.sendsSearchStringImmediately = YES;
     _search.sendsWholeSearchString = NO;
-    [_search setAccessibilityLabel:@"Поиск по таблице"];
-    _replaceToggle = Tool(@"text.magnifyingglass", @"", @"Поиск и замена  ⌥⌘F", self, @selector(toggleReplace:));
+    _replaceToggle = Tool(@"text.magnifyingglass", @"", @"", self, @selector(toggleReplace:));
     attach(_toolbar, @[
-        _open, _save, _sep1, _undoTool, _redoTool, _sep2, _insert, _quickTool, _sort, _bulk, _frequencies,
-        _format, _search, _replaceToggle
+        _open, _save, _sep1, _undoTool, _redoTool, _sep2, _insert, _quickTool, _sort, _bulk, _frequencies, _format,
+        _search, _replaceToggle
     ]);
 
-    _matchCase = Tool(nil, @"Aa", @"Учитывать регистр", self, @selector(changeSearch:));
-    _whole = Tool(nil, @"=", @"Совпадение со всей ячейкой", self, @selector(changeSearch:));
+    _matchCase = Tool(nil, @"", @"", self, @selector(changeSearch:));
+    _whole = Tool(nil, @"", @"", self, @selector(changeSearch:));
     _whole.textSize = 16;
-    _regex = Tool(nil, @".*", @"Регулярное выражение", self, @selector(changeSearch:));
+    _regex = Tool(nil, @"", @"", self, @selector(changeSearch:));
     _regex.textSize = 15;
-    for (PKTool *b in @[ _matchCase, _whole, _regex ])
-        [b setAccessibilityLabel:b.toolTip];
     _scope = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     _scope.controlSize = NSControlSizeSmall;
     _scope.target = self;
     _scope.action = @selector(changeSearch:);
-    _scope.toolTip = @"Ограничить поиск одним столбцом";
-    _filter = Tool(@"line.3.horizontal.decrease.circle", @"Только совпадения", @"Оставить строки с совпадениями",
-                   self, @selector(filterResults:));
+    _filter = Tool(@"line.3.horizontal.decrease.circle", @"", @"", self, @selector(filterResults:));
     _filter.textSize = 12;
-    _previous = Tool(@"chevron.up", @"", @"Предыдущее совпадение  ⇧⌘G", self, @selector(previousMatch:));
-    _following = Tool(@"chevron.down", @"", @"Следующее совпадение  ⌘G", self, @selector(nextMatch:));
+    _previous = Tool(@"chevron.up", @"", @"", self, @selector(previousMatch:));
+    _following = Tool(@"chevron.down", @"", @"", self, @selector(nextMatch:));
     _previous.iconSize = _following.iconSize = 12;
-    _done = Tool(@"xmark", @"", @"Закрыть поиск  Esc", self, @selector(closeFind:));
+    _done = Tool(@"xmark", @"", @"", self, @selector(closeFind:));
     _done.iconSize = 12;
     _found = Label(@"", 12, NSFontWeightMedium, Quiet());
     _found.alignment = NSTextAlignmentRight;
     attach(_searchRow,
            @[ _matchCase, _whole, _regex, _sep3, _scope, _filter, _found, _previous, _following, _done ]);
-    _replacementCaption = Label(@"Заменить на", 12, NSFontWeightMedium, Quiet());
-    _newText = Input(@"Новый текст");
+    _replacementCaption = Label(@"", 12, NSFontWeightMedium, Quiet());
+    _newText = Input(@"");
     _newText.delegate = self;
-    _replaceOne = Button(@"Заменить", self, @selector(replaceOne:));
-    _replaceAll = Button(@"Заменить все", self, @selector(replaceAll:));
+    _replaceOne = Button(@"", self, @selector(replaceOne:));
+    _replaceAll = Button(@"", self, @selector(replaceAll:));
     attach(_replaceRow, @[ _replacementCaption, _newText, _replaceOne, _replaceAll ]);
 
     _address = Input(@"A1");
@@ -160,21 +149,16 @@ static void flat(NSTextField *v) {
     _address.font = Digits(12.5, NSFontWeightSemibold);
     _address.textColor = Accent();
     _address.delegate = self;
-    _address.toolTip = @"Переход по адресу ячейки или номеру строки  ⌘L";
-    [_address setAccessibilityLabel:@"Адрес ячейки"];
-    _value = Input(@"Значение ячейки");
+    _value = Input(@"");
     flat(_value);
     _value.font = Font(13);
     _value.textColor = Ink();
     _value.delegate = self;
-    [_value setAccessibilityLabel:@"Значение ячейки"];
-    _expand = Tool(@"arrow.up.left.and.arrow.down.right", @"", @"Открыть редактор ячейки  ⌥↩", self,
-                   @selector(openCellSheet:));
+    _expand = Tool(@"arrow.up.left.and.arrow.down.right", @"", @"", self, @selector(openCellSheet:));
     _expand.iconSize = 13;
     _expand.subtle = YES;
-    _discardDraft = Tool(@"xmark", @"Отменить", @"Отменить ввод  Esc", self, @selector(discardDraft:));
-    _confirmDraft =
-        Tool(@"checkmark", @"Готово", @"Подтвердить ввод и остаться в ячейке", self, @selector(confirmDraft:));
+    _discardDraft = Tool(@"xmark", @"", @"", self, @selector(discardDraft:));
+    _confirmDraft = Tool(@"checkmark", @"", @"", self, @selector(confirmDraft:));
     _confirmDraft.selected = YES;
     _confirmDraft.textSize = _discardDraft.textSize = 12;
     _confirmDraft.iconSize = _discardDraft.iconSize = 12;
@@ -184,15 +168,14 @@ static void flat(NSTextField *v) {
     _counts = Label(@"", 11.5, NSFontWeightMedium, Quiet());
     _info = Label(@"", 11.5, NSFontWeightMedium, Quiet());
     _info.alignment = NSTextAlignmentCenter;
-    _pin = Tool(@"rectangle.topthird.inset.filled", @"Заголовок", @"Первая строка содержит названия столбцов",
-                self, @selector(changeHeader:));
+    _pin = Tool(@"rectangle.topthird.inset.filled", @"", @"", self, @selector(changeHeader:));
     _pin.textSize = 11.5;
     _pin.iconSize = 12;
     _pin.subtle = YES;
-    _summary = Tool(nil, @"UTF-8", @"Параметры файла", self, @selector(showFormat:));
+    _summary = Tool(nil, @"", @"", self, @selector(showFormat:));
     _summary.textSize = 11.5;
     _summary.subtle = YES;
-    _zoom = Tool(nil, @"100%", @"Масштаб таблицы", self, @selector(showZoom:));
+    _zoom = Tool(nil, @"", @"", self, @selector(showZoom:));
     _zoom.arrow = YES;
     _zoom.textSize = 11.5;
     _zoom.subtle = YES;
@@ -202,15 +185,76 @@ static void flat(NSTextField *v) {
     _wheel = [[NSProgressIndicator alloc] initWithFrame:NSZeroRect];
     _wheel.style = NSProgressIndicatorStyleSpinning;
     _wheel.controlSize = NSControlSizeRegular;
-    _cancel = Tool(nil, @"Отменить", @"Отменить операцию", self, @selector(cancelJob:));
+    _cancel = Tool(nil, @"", @"", self, @selector(cancelJob:));
     attach(_cover, @[ _wheel, _progressText, _cancel ]);
     __weak PKEditor *weak = self;
     _root.resizeBlock = ^(NSSize size) {
         [weak arrange:size];
     };
+    [self applyLabels];
     [self arrange:_root.bounds.size];
     [self updateUndo];
 }
+
+- (void)applyLabels {
+    auto tool = [](PKTool *button, NSString *title, NSString *tip) {
+        button.title = title;
+        button.toolTip = tip;
+        button.accessibilityLabel = title.length ? title : tip;
+    };
+    tool(_open, @"", PKL(@"Открыть файл  ⌘O"));
+    tool(_save, @"", PKL(@"Сохранить  ⌘S"));
+    tool(_undoTool, @"", PKL(@"Отменить  ⌘Z"));
+    tool(_redoTool, @"", PKL(@"Повторить  ⇧⌘Z"));
+    tool(_insert, PKL(@"Вставка"), PKL(@"Добавить строку, столбец или ячейку"));
+    tool(_sort, @"", PKL(@"По возрастанию. Нажмите ещё раз для обратного порядка"));
+    tool(_quickTool, PKL(@"Фильтр"),
+         PKL(@"Фильтр столбца  ⌥↓\n⌥ + щелчок по стрелке в заголовке сразу оставит строки с текущим "
+             @"значением. Повторный щелчок с ⌥ снимет фильтр."));
+    tool(_clearFilters, PKL(@"Снять фильтры"), PKL(@"Снять все фильтры"));
+    tool(_bulk, PKL(@"Массовая правка"), PKL(@"Массовая правка с предпросмотром  ⇧⌘M"));
+    tool(_format, PKL(@"Формат"), PKL(@"Чтение и сохранение CSV"));
+    tool(_frequencies, PKL(@"Значения"), PKL(@"Значения выбранного столбца и число повторений  ⌥⌘I"));
+    tool(_replaceToggle, @"", PKL(@"Поиск и замена  ⌥⌘F"));
+    tool(_matchCase, @"Aa", PKL(@"Учитывать регистр"));
+    tool(_whole, @"=", PKL(@"Совпадение со всей ячейкой"));
+    tool(_regex, @".*", PKL(@"Регулярное выражение"));
+    tool(_filter, PKL(@"Только совпадения"), PKL(@"Оставить строки с совпадениями"));
+    tool(_previous, @"", PKL(@"Предыдущее совпадение  ⇧⌘G"));
+    tool(_following, @"", PKL(@"Следующее совпадение  ⌘G"));
+    tool(_done, @"", PKL(@"Закрыть поиск  Esc"));
+    tool(_expand, @"", PKL(@"Открыть редактор ячейки  ⌥↩"));
+    tool(_discardDraft, PKL(@"Отмена"), PKL(@"Отменить ввод  Esc"));
+    tool(_confirmDraft, PKL(@"Готово"), PKL(@"Подтвердить ввод и остаться в ячейке"));
+    tool(_pin, PKL(@"Заголовок"), PKL(@"Первая строка содержит названия столбцов"));
+    tool(_summary, @"UTF-8", PKL(@"Параметры файла"));
+    tool(_zoom, @"100%", PKL(@"Масштаб таблицы · Сведите или разведите два пальца на трекпаде"));
+    tool(_cancel, PKL(@"Отмена"), PKL(@"Отменить операцию"));
+    _search.placeholderString = PKL(@"Найти в таблице   ⌘F");
+    [_search setAccessibilityLabel:PKL(@"Поиск по таблице")];
+    _scope.toolTip = PKL(@"Ограничить поиск одним столбцом");
+    _address.toolTip = PKL(@"Переход по адресу ячейки или номеру строки  ⌘L");
+    [_address setAccessibilityLabel:PKL(@"Адрес ячейки")];
+    [_value setAccessibilityLabel:PKL(@"Значение ячейки")];
+    for (PKTool *b in @[ _matchCase, _whole, _regex ])
+        [b setAccessibilityLabel:b.toolTip];
+    _replacementCaption.stringValue = PKL(@"Заменить на");
+    _replaceOne.title = PKL(@"Заменить");
+    _replaceAll.title = PKL(@"Заменить все");
+    _value.placeholderString = PKL(@"Значение ячейки");
+    _newText.placeholderString = _regex.selected ? PKL(@"Новый текст или группы $1, $2…") : PKL(@"Новый текст");
+    [_grid refreshLanguage];
+}
+- (void)refreshLanguage {
+    [self applyLabels];
+    _message = nil;
+    if (_isFind)
+        [self scopeOptions];
+    [self updateQuickState];
+    [self refresh];
+    [self arrange:_root.bounds.size];
+}
+
 - (void)arrange:(NSSize)s {
     CGFloat w = s.width, h = s.height;
     if (w < 1 || h < 1)
@@ -232,12 +276,12 @@ static void flat(NSTextField *v) {
         return x + width + 4;
     };
     CGFloat x = 192;
-    x = position(_insert, @"Вставить", narrow, x, 112);
-    x = position(_quickTool, @"Фильтр", NO, x, 96);
+    x = position(_insert, PKL(@"Вставка"), narrow, x, 112);
+    x = position(_quickTool, PKL(@"Фильтр"), NO, x, 96);
     x = position(_sort, @"", YES, x, 35);
-    x = position(_bulk, @"Массовая правка", NO, x + 3, narrow ? 149 : 169);
-    x = position(_frequencies, @"Значения", w < 1125, x + 4, 112);
-    x = position(_format, @"Формат", w < 1205, x, 107);
+    x = position(_bulk, PKL(@"Массовая правка"), NO, x + 3, narrow ? 149 : 169);
+    x = position(_frequencies, PKL(@"Значения"), w < 1125, x + 4, 112);
+    x = position(_format, PKL(@"Формат"), w < 1205, x, 107);
     CGFloat searchW = std::min<CGFloat>({w * .237, 346, w - 55 - x - 6});
     place(_search, w - 55 - searchW, 10, searchW, 28);
     place(_replaceToggle, w - 46, 8, 34, 32);
@@ -318,29 +362,29 @@ static void flat(NSTextField *v) {
 - (void)updateUndo {
     _undoTool.enabled = !_undo.empty() && !_busy;
     _redoTool.enabled = !_redo.empty() && !_busy;
-    _undoTool.toolTip = _undo.empty()
-                            ? @"Отменить  ⌘Z"
-                            : [NSString stringWithFormat:@"Отменить «%@»  ⌘Z", NSStr(_undo.back().action)];
-    _redoTool.toolTip = _redo.empty()
-                            ? @"Повторить  ⇧⌘Z"
-                            : [NSString stringWithFormat:@"Повторить «%@»  ⇧⌘Z", NSStr(_redo.back().action)];
+    _undoTool.toolTip =
+        _undo.empty() ? PKL(@"Отменить  ⌘Z")
+                      : [NSString stringWithFormat:PKL(@"Отменить «%@»  ⌘Z"), PKL(NSStr(_undo.back().action))];
+    _redoTool.toolTip =
+        _redo.empty() ? PKL(@"Повторить  ⇧⌘Z")
+                      : [NSString stringWithFormat:PKL(@"Повторить «%@»  ⇧⌘Z"), PKL(NSStr(_redo.back().action))];
 }
 - (void)refresh {
     if (!_table)
         return;
     self.window.documentEdited = self.dirty;
     self.window.representedURL = _sample ? nil : _fileURL;
-    self.window.title = _fileURL
-                            ? (_sample ? [_fileURL.lastPathComponent stringByAppendingString:@" — пример bloodCSV"]
-                                       : _fileURL.lastPathComponent)
-                            : @"Без названия.csv";
+    self.window.title =
+        _fileURL ? (_sample ? [_fileURL.lastPathComponent stringByAppendingString:PKL(@" — пример bloodCSV")]
+                            : _fileURL.lastPathComponent)
+                 : PKL(@"Без названия.csv");
     [self updateUndo];
     _pin.selected = _header;
     _pin.enabled = _table->height() > 1;
     auto& f = _table->output;
     _summary.title = [NSString stringWithFormat:@"%@%@   ·   %@   ·   %@", NSStr(name(f.encoding)),
                                                 f.bom ? @" BOM" : @"", SepName(f.separator), NSStr(name(f.line))];
-    _zoom.title = [NSString stringWithFormat:@"%.0f%%", _grid.zoom * 100];
+    [self gridZoomChanged];
     [self refreshStatus];
     [self gridSelectionChanged];
     _root.needsLayout = YES;
@@ -349,29 +393,30 @@ static void flat(NSTextField *v) {
     if (!_table)
         return;
     Id all = _table->height() - (_header ? 1 : 0);
-    NSString *rows =
-        _grid.filtered ? [NSString stringWithFormat:@"%@ из %@", Rows(_grid.rowCount), Count(all)] : Rows(all);
+    NSString *rows = _grid.filtered
+                         ? [NSString stringWithFormat:PKL(@"%@ из %@"), Rows(_grid.rowCount), Count(all)]
+                         : Rows(all);
     NSString *size = _recentBytes ? [NSString stringWithFormat:@"   ·   %@", FileSize(_recentBytes)] : @"";
     NSString *newCounts = [NSString stringWithFormat:@"%@   ×   %@%@", rows, Columns(_table->width()), size];
     if (![_counts.stringValue isEqualToString:newCounts]) {
         _counts.stringValue = newCounts;
         _root.needsLayout = YES;
     }
-    _counts.toolTip = @"Количество строк данных без заголовка, число столбцов и размер файла на диске";
+    _counts.toolTip = PKL(@"Количество строк данных без заголовка, число столбцов и размер файла на диске");
     if (_grid.editing || _editingBar) {
-        _info.stringValue = @"↩  Вниз      ⇥  Вправо      Esc  Отменить";
-        _info.toolTip =
-            @"Return подтвердит ввод и перейдёт вниз, Tab — вправо. Для обратного направления удерживайте Shift.";
+        _info.stringValue = PKL(@"↩  Вниз      ⇥  Вправо      Esc  Отменить");
+        _info.toolTip = PKL(
+            @"Return подтвердит ввод и перейдёт вниз, Tab — вправо. Для обратного направления удерживайте Shift.");
     } else if (_message.length) {
         _info.stringValue = _message;
         _info.toolTip = _message;
     } else if (_table->source->malformed) {
-        _info.stringValue = @"Незакрытые кавычки";
-        _info.toolTip = @"Проверьте последнюю запись и параметры чтения";
+        _info.stringValue = PKL(@"Незакрытые кавычки");
+        _info.toolTip = PKL(@"Проверьте последнюю запись и параметры чтения");
     } else if (_table->source->irregular && _table == _saved) {
         _info.stringValue =
-            [NSString stringWithFormat:@"Неровных строк в файле — %@", Count(_table->source->irregular)];
-        _info.toolTip = @"Число полей отличается от наиболее частого. Длина этих записей сохранится.";
+            [NSString stringWithFormat:PKL(@"Неровных строк в файле — %@"), Count(_table->source->irregular)];
+        _info.toolTip = PKL(@"Число полей отличается от наиболее частого. Длина этих записей сохранится.");
     } else {
         _info.stringValue = @"";
         _info.toolTip = nil;
@@ -460,7 +505,8 @@ static void flat(NSTextField *v) {
     BOOL sorted = _table->sortColumn == _grid.selection.col;
     _sort.selected = sorted;
     _sort.glyph = sorted ? (_table->ascending ? @"arrow.down" : @"arrow.up") : @"arrow.up.arrow.down";
-    _sort.toolTip = sorted && _table->ascending ? @"Сортировать по убыванию" : @"Сортировать по возрастанию";
+    _sort.toolTip =
+        sorted && _table->ascending ? PKL(@"Сортировать по убыванию") : PKL(@"Сортировать по возрастанию");
     _sort.accessibilityLabel = _sort.toolTip;
     if (!_grid.rowCount) {
         _address.stringValue = @"";
@@ -484,13 +530,13 @@ static void flat(NSTextField *v) {
         _value.stringValue = longText ? [nice stringByAppendingString:@"…"] : nice;
         _value.editable = !longText && [nice isEqualToString:text];
         _value.selectable = YES;
-        _value.toolTip = _value.editable ? @"Редактировать значение"
-                                         : @"Откройте редактор ячейки справа для многострочного текста";
+        _value.toolTip = _value.editable ? PKL(@"Редактировать значение")
+                                         : PKL(@"Откройте редактор ячейки справа для многострочного текста");
     }
     [self updateFindButtons];
     [self refreshStatus];
     if (s.count() > 1) {
-        NSString *msg = [NSString stringWithFormat:@"Ячеек — %@", Count(s.count())];
+        NSString *msg = [NSString stringWithFormat:PKL(@"Ячеек — %@"), Count(s.count())];
         _info.stringValue = msg;
         _info.toolTip = msg;
         if (s.count() <= 8000 && !_table->source->malformed && _table->width() <= 4096) {
@@ -509,10 +555,10 @@ static void flat(NSTextField *v) {
                 }
             }
             if (nums && std::isfinite(sum)) {
-                _info.stringValue = [[NSString stringWithFormat:@"%@   ·   Сумма %.12g", msg, sum]
+                _info.stringValue = [[NSString stringWithFormat:PKL(@"%@   ·   Сумма %.12g"), msg, sum]
                     stringByReplacingOccurrencesOfString:@"."
                                               withString:@","];
-                _info.toolTip = [[NSString stringWithFormat:@"%@   ·   Чисел %@   ·   Среднее %.12g",
+                _info.toolTip = [[NSString stringWithFormat:PKL(@"%@   ·   Чисел %@   ·   Среднее %.12g"),
                                                             _info.stringValue, Count(nums), sum / nums]
                     stringByReplacingOccurrencesOfString:@"."
                                               withString:@","];
@@ -547,7 +593,7 @@ static void flat(NSTextField *v) {
         line > _table->height() - (_header ? 1 : 0)) {
         NSBeep();
         [self gridSelectionChanged];
-        [self status:@"Введите адрес вроде C24 или номер строки"];
+        [self status:PKL(@"Введите адрес вроде C24 или номер строки")];
         return;
     }
     Id row = Id(line - (_header ? 0 : 1));
@@ -656,31 +702,31 @@ static void flat(NSTextField *v) {
 - (void)fitColumns:(id)sender {
     [_grid fitAll];
 }
+- (void)gridZoomChanged {
+    _zoom.title = [NSString stringWithFormat:@"%.0f%%", _grid.zoom * 100];
+    _zoom.accessibilityValue = _zoom.title;
+}
 - (void)chooseZoom:(id)sender {
     _grid.zoom = [sender tag] * .01;
-    [self refresh];
 }
 - (void)showZoom:(id)sender {
     NSMenu *m = [NSMenu new];
     for (int z : {70, 80, 90, 100, 110, 125, 150, 175, 200}) {
         auto item = Item([NSString stringWithFormat:@"%d%%", z], @selector(chooseZoom:), @"", self);
         item.tag = z;
-        item.state = fabs(_grid.zoom * 100 - z) < .1 ? NSControlStateValueOn : NSControlStateValueOff;
+        item.state = lround(_grid.zoom * 100) == z ? NSControlStateValueOn : NSControlStateValueOff;
         [m addItem:item];
     }
     [m popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, 0) inView:_zoom];
 }
 - (void)zoomIn:(id)sender {
     _grid.zoom += .1;
-    [self refresh];
 }
 - (void)zoomOut:(id)sender {
     _grid.zoom -= .1;
-    [self refresh];
 }
 - (void)zoomReset:(id)sender {
     _grid.zoom = 1;
-    [self refresh];
 }
 
 - (Cancel)begin:(NSString *)title {
@@ -724,7 +770,7 @@ static void flat(NSTextField *v) {
 - (void)cancelJob:(id)sender {
     if (_task)
         _task->store(true);
-    _progressText.stringValue = @"Отмена…";
+    _progressText.stringValue = PKL(@"Отмена…");
 }
 - (void)newDocument {
     _table = std::make_shared<Table>(Table::blank());
@@ -744,7 +790,7 @@ static void flat(NSTextField *v) {
         _sample = sample;
         self.window.title = file.lastPathComponent;
     }
-    auto token = [self begin:@"Открываю таблицу…"];
+    auto token = [self begin:PKL(@"Открываю таблицу…")];
     string path = file.fileSystemRepresentation;
     Worker(^{
         try {
@@ -765,16 +811,16 @@ static void flat(NSTextField *v) {
                 self->_header = data->source->header;
                 self->_undo.clear();
                 self->_redo.clear();
-                BOOL logSample = sample && [file.lastPathComponent isEqual:@"Журнал.csv"];
+                BOOL logSample = sample && [file.lastPathComponent isEqual:PKL(@"Журнал.csv")];
                 [self presentTable:data reset:YES selection:logSample ? Selection::cell(4, 3) : Selection{}];
                 if (logSample)
-                    [self status:@"Введите число или нажмите стрелку в заголовке"];
+                    [self status:PKL(@"Введите число или нажмите стрелку в заголовке")];
                 if (!sample)
                     [self.coordinator rememberURL:file];
                 [self focusGrid];
                 [self.coordinator ready:self];
                 if (data->source->malformed)
-                    [self status:@"Проверьте кавычки последней записи"];
+                    [self status:PKL(@"Проверьте кавычки последней записи")];
             });
         } catch (const Cancelled&) {
             Main(^{
@@ -789,10 +835,10 @@ static void flat(NSTextField *v) {
                 if (![self end:token])
                     return;
                 NSAlert *a = [NSAlert new];
-                a.messageText = @"Не удалось открыть таблицу";
+                a.messageText = PKL(@"Не удалось открыть таблицу");
                 a.informativeText = why;
-                [a addButtonWithTitle:@"Выбрать формат…"];
-                [a addButtonWithTitle:@"Закрыть"];
+                [a addButtonWithTitle:PKL(@"Выбрать формат…")];
+                [a addButtonWithTitle:PKL(@"Закрыть")];
                 [a beginSheetModalForWindow:self.window
                           completionHandler:^(NSModalResponse r) {
                               if (r == NSAlertFirstButtonReturn)
@@ -844,6 +890,18 @@ static void flat(NSTextField *v) {
     else if (_isFind && _search.stringValue.length)
         [self refreshFind:NO];
 }
+- (void)trimHistory {
+    // Deques grow from the front (oldest/farthest) to the back (next action).
+    while (_undo.size() > _historyLimit)
+        _undo.pop_front();
+    while (_undo.size() + _redo.size() > _historyLimit)
+        _redo.pop_front();
+}
+- (void)applyHistoryLimit {
+    _historyLimit = PKHistoryLimit();
+    [self trimHistory];
+    [self updateUndo];
+}
 - (void)recordCurrent:(NSString *)name {
     Selection before = _grid.selection;
     if (_grid.filtered && _grid.rowCount) {
@@ -851,8 +909,8 @@ static void flat(NSTextField *v) {
         before.endRow = [_grid physical:before.endRow] - (_header ? 1 : 0);
     }
     _undo.push_back({_table, before, bool(_header), UTF(name)});
-    if (_undo.size() > 100)
-        _undo.pop_front();
+    _redo.clear();
+    [self trimHistory];
     // Broad replacements and large sorts can each own a new backing store.
     // Trim older revisions by shared-source memory, while always retaining the last step.
     size_t bytesHeld = 0;
@@ -871,7 +929,6 @@ static void flat(NSTextField *v) {
             break;
         }
     }
-    _redo.clear();
 }
 - (void)apply:(Snapshot)model action:(NSString *)name select:(Selection)selection {
     [self apply:std::move(model) action:name select:selection appendColumns:NO];
@@ -891,7 +948,7 @@ static void flat(NSTextField *v) {
         fn(*fresh);
         [self apply:fresh action:name select:selection];
     } catch (const std::exception& e) {
-        Alert(self.window, @"Не удалось изменить таблицу", NSStr(e.what()));
+        Alert(self.window, PKL(@"Не удалось изменить таблицу"), NSStr(e.what()));
     }
 }
 - (void)asyncChange:(NSString *)action
@@ -900,7 +957,7 @@ static void flat(NSTextField *v) {
     if (!_table || _busy)
         return;
     Snapshot before = _table;
-    auto token = [self begin:action];
+    auto token = [self begin:PKL(action)];
     Worker(^{
         try {
             Snapshot fresh = std::make_shared<Table>(fn(*before, token));
@@ -919,7 +976,7 @@ static void flat(NSTextField *v) {
             NSString *msg = NSStr(e.what());
             Main(^{
                 if ([self end:token])
-                    Alert(self.window, @"Не удалось изменить таблицу", msg);
+                    Alert(self.window, PKL(@"Не удалось изменить таблицу"), msg);
             });
         }
     });
@@ -958,7 +1015,8 @@ static void flat(NSTextField *v) {
     [self presentTable:rev.table reset:NO selection:rev.selection keepLeadingColumns:rev.preserveLeadingColumns];
     [_grid select:rev.selection reveal:rev.selection.count() == 1];
     [self focusGrid];
-    [self status:[NSString stringWithFormat:@"%@ «%@»", undo ? @"Отменено" : @"Повторено", NSStr(rev.action)]];
+    [self status:[NSString stringWithFormat:PKL(@"%@ «%@»"), undo ? PKL(@"Отменено") : PKL(@"Повторено"),
+                                            PKL(NSStr(rev.action))]];
 }
 - (void)undoChange:(id)sender {
     if (sender == _undoTool) {
@@ -1002,7 +1060,7 @@ static void flat(NSTextField *v) {
             }
         }
         fresh->put(r, c, std::move(newValue));
-        [self recordCurrent:@"Изменение ячейки"];
+        [self recordCurrent:PKAction(@"Изменение ячейки")];
         _table = fresh;
         if (_header && r == 0)
             _needsScope = YES;
@@ -1021,13 +1079,13 @@ static void flat(NSTextField *v) {
             [self refreshFind:NO];
         }
     } catch (const std::exception& e) {
-        Alert(self.window, @"Не удалось изменить ячейку", NSStr(e.what()));
+        Alert(self.window, PKL(@"Не удалось изменить ячейку"), NSStr(e.what()));
     }
 }
 - (void)requestClose:(void (^)(BOOL))handler {
     [self commitControls];
     if (_saving) {
-        [self status:@"Дождитесь сохранения"];
+        [self status:PKL(@"Дождитесь сохранения")];
         handler(NO);
         return;
     }
@@ -1036,11 +1094,11 @@ static void flat(NSTextField *v) {
         return;
     }
     auto a = [NSAlert new];
-    a.messageText = [NSString stringWithFormat:@"Сохранить изменения в «%@»?", self.window.title];
-    a.informativeText = @"Несохранённые изменения будут потеряны.";
-    [a addButtonWithTitle:@"Сохранить"];
-    [a addButtonWithTitle:@"Отмена"];
-    auto discard = [a addButtonWithTitle:@"Не сохранять"];
+    a.messageText = [NSString stringWithFormat:PKL(@"Сохранить изменения в «%@»?"), self.window.title];
+    a.informativeText = PKL(@"Несохранённые изменения будут потеряны.");
+    [a addButtonWithTitle:PKL(@"Сохранить")];
+    [a addButtonWithTitle:PKL(@"Отмена")];
+    auto discard = [a addButtonWithTitle:PKL(@"Не сохранять")];
     discard.hasDestructiveAction = YES;
     [a beginSheetModalForWindow:self.window
               completionHandler:^(NSModalResponse r) {

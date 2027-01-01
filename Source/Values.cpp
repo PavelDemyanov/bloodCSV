@@ -15,7 +15,7 @@ struct ValueHash {
 Distribution distribution(const Table& table, Id column, Id firstRow, const Cancel& cancel,
                           const std::vector<Id> *rows, const ValueFilter *filter) {
     if (column >= table.width() || firstRow > table.height())
-        throw std::out_of_range("Не найден столбец.");
+        throw std::out_of_range(pk::tr("Не найден столбец."));
     Distribution result;
     const Id entriesToScan = rows ? rows->size() : table.height() - firstRow;
     constexpr size_t maxItems = 100000;
@@ -40,7 +40,7 @@ Distribution distribution(const Table& table, Id column, Id firstRow, const Canc
     for (Id index = 0; index < entriesToScan; ++index) {
         Id r = rows ? rows->at(index) : firstRow + index;
         if (r >= table.height())
-            throw std::out_of_range("Проверьте диапазон строк.");
+            throw std::out_of_range(pk::tr("Проверьте диапазон строк."));
         if ((index & 1023) == 0)
             poll(cancel);
         auto field = rd.one(r, column);
