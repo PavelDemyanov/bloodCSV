@@ -31,7 +31,7 @@ done
 if [[ ${#pids[@]} -gt 0 ]]; then
     for pid in "${pids[@]}"; do wait "$pid"; done
 fi
-xcrun clang++ -arch arm64 -Wl,-dead_strip "${objects[@]}" .build/*.cpp.o .build/libbloodCSV.a -licucore -liconv -framework Cocoa -framework QuartzCore -framework UniformTypeIdentifiers -o "$dir/bloodCSV"
+xcrun clang++ -arch arm64 -Wl,-dead_strip "${objects[@]}" .build/*.cpp.o .build/libbloodCSV.a -licucore -liconv -framework Cocoa -framework WebKit -framework QuartzCore -framework UniformTypeIdentifiers -o "$dir/bloodCSV"
 cp "$dir/bloodCSV" "$app/Contents/MacOS/"
 cp Resources/Info.plist "$app/Contents/"
 if [[ "${1:-}" == "--tests" ]]; then
@@ -47,6 +47,7 @@ if [[ ! -s "$icon" || "${REGENERATE_ICON:-0}" == 1 ]]; then
     iconutil --convert icns .build/bloodCSV.iconset -o "$icon"
 fi
 cp "$icon" Resources/*.csv Resources/*.txt Resources/*.md "$app/Contents/Resources/"
+ditto --noextattr --norsrc Resources/Studio "$app/Contents/Resources/Studio"
 xattr -d com.apple.FinderInfo "$app" 2>/dev/null || true
 codesign --force --sign - --options runtime --timestamp=none "$app"
 codesign --verify --deep --strict --verbose=2 "$app"

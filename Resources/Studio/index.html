@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>Данные — bloodCSV</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="catalog.js"></script>
+    <script defer src="studio.js"></script>
+    <script defer src="forms.js"></script>
+    <script defer src="preview.js"></script>
+    <script defer src="assistant.js"></script>
+    <script defer src="plots.js"></script>
+  </head>
+  <body>
+    <header>
+      <div id="file"></div>
+      <nav id="tabs" aria-label="Разделы"></nav>
+      <button id="assistant" title="Задать действие словами" aria-label="Помощник"></button>
+    </header>
+    <main>
+      <aside id="controls" aria-label="Настройка"></aside>
+      <section id="workspace" aria-label="Результат">
+        <div id="view"></div>
+        <div id="message" role="status" hidden></div>
+      </section>
+    </main>
+    <footer>
+      <button id="close" title="Закрыть без изменений  Esc">Закрыть</button>
+      <div id="sideActions"></div>
+      <span id="status" aria-live="polite"></span>
+      <div id="actions"></div>
+    </footer>
+    <div id="veil" hidden>
+      <div id="pop" role="dialog" aria-modal="true" aria-label="Выбор"></div>
+    </div>
+    <div id="busy" hidden>
+      <div>
+        <i class="spinner"></i>
+        <span id="activity">Расчёт…</span>
+        <button id="cancel">Отменить</button>
+      </div>
+    </div>
+  </body>
+</html>

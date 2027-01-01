@@ -84,9 +84,23 @@ static void flat(NSTextField *v) {
     _redoTool = Tool(@"arrow.uturn.forward", @"", @"Повторить  ⇧⌘Z", self, @selector(redoChange:));
     _insert = Tool(@"plus", @"Вставить", @"Добавить строку, столбец или ячейку", self, @selector(showInsert:));
     _insert.arrow = YES;
-    _sort = Tool(@"arrow.up.arrow.down", @"Сортировка", @"Сортировать по выбранному столбцу", self,
-                 @selector(showSort:));
-    _sort.arrow = YES;
+    _sort = Tool(@"arrow.up.arrow.down", @"", @"По возрастанию. Нажмите ещё раз для обратного порядка", self,
+                 @selector(toggleSort:));
+    _quickTool = Tool(@"line.3.horizontal.decrease", @"Фильтр",
+                      @"Фильтр столбца  ⌥↓\n⌥ + щелчок по стрелке в заголовке сразу оставит строки с текущим "
+                      @"значением. Повторный щелчок с ⌥ снимет фильтр.",
+                      self, @selector(filterCurrentColumn:));
+    _clearFilters = Tool(@"xmark", @"Снять фильтры", @"Снять все фильтры", self, @selector(clearFilters:));
+    _clearFilters.selected = YES;
+    _clearFilters.textSize = 12;
+    _clearFilters.iconSize = 13;
+    _clearFilters.hidden = YES;
+    _bulk = Tool(@"wand.and.stars", @"Массовая правка", @"Массовая правка с предпросмотром  ⇧⌘M", self,
+                 @selector(openStudio:));
+    _bulk.primary = YES;
+    _bulk.textSize = 12.5;
+    _bulk.iconSize = 14;
+    _charts = Tool(@"chart.xyaxis.line", @"", @"Графики и карта  ⌥⌘G", self, @selector(openCharts:));
     _format = Tool(@"slider.horizontal.3", @"Формат", @"Чтение и сохранение CSV", self, @selector(showFormat:));
     _format.arrow = YES;
     _sep1 = Divider();
@@ -106,8 +120,8 @@ static void flat(NSTextField *v) {
     [_search setAccessibilityLabel:@"Поиск по таблице"];
     _replaceToggle = Tool(@"text.magnifyingglass", @"", @"Поиск и замена  ⌥⌘F", self, @selector(toggleReplace:));
     attach(_toolbar, @[
-        _open, _save, _sep1, _undoTool, _redoTool, _sep2, _insert, _sort, _format, _frequencies, _search,
-        _replaceToggle
+        _open, _save, _sep1, _undoTool, _redoTool, _sep2, _insert, _sort, _quickTool, _bulk, _charts, _format,
+        _frequencies, _search, _replaceToggle
     ]);
 
     _matchCase = Tool(nil, @"Aa", @"Учитывать регистр", self, @selector(changeSearch:));
@@ -159,7 +173,14 @@ static void flat(NSTextField *v) {
                    @selector(openCellSheet:));
     _expand.iconSize = 13;
     _expand.subtle = YES;
-    attach(_formula, @[ _address, _sep4, _value, _expand ]);
+    _discardDraft = Tool(@"xmark", @"Отменить", @"Отменить ввод  Esc", self, @selector(discardDraft:));
+    _confirmDraft =
+        Tool(@"checkmark", @"Готово", @"Подтвердить ввод и остаться в ячейке", self, @selector(confirmDraft:));
+    _confirmDraft.selected = YES;
+    _confirmDraft.textSize = _discardDraft.textSize = 12;
+    _confirmDraft.iconSize = _discardDraft.iconSize = 12;
+    _confirmDraft.hidden = _discardDraft.hidden = YES;
+    attach(_formula, @[ _address, _sep4, _value, _clearFilters, _expand, _discardDraft, _confirmDraft ]);
 
     _counts = Label(@"", 11.5, NSFontWeightMedium, Quiet());
     _info = Label(@"", 11.5, NSFontWeightMedium, Quiet());
@@ -202,14 +223,24 @@ static void flat(NSTextField *v) {
     place(_undoTool, 105, 8, 33, 32);
     place(_redoTool, 139, 8, 33, 32);
     place(_sep2, 181, 14, 1, 20);
-    place(_insert, 192, 8, 112, 32);
-    place(_sort, 310, 8, 141, 32);
-    place(_format, 458, 8, 110, 32);
-    CGFloat searchW = std::clamp<CGFloat>(w * .244, 214, 348);
-    BOOL compact = w - 55 - searchW < 700;
-    if (compact == bool(_frequencies.title.length))
-        _frequencies.title = compact ? @"" : @"Значения";
-    place(_frequencies, 574, 8, compact ? 34 : 110, 32);
+    CGFloat searchW = std::clamp<CGFloat>(w * .237, 199, 346);
+    BOOL compact = w < 1250, narrow = w < 1020;
+    auto position = [&](PKTool *item, NSString *name, BOOL icon, CGFloat x, CGFloat fullWidth) {
+        auto title = icon ? @"" : name;
+        if (![item.title isEqualToString:title])
+            item.title = title;
+        CGFloat width = icon ? (item.arrow ? 46 : 35) : fullWidth;
+        place(item, x, 8, width, 32);
+        return x + width + 4;
+    };
+    CGFloat x = 192;
+    x = position(_insert, @"Вставить", narrow, x, 112);
+    x = position(_quickTool, @"Фильтр", NO, x, 96);
+    x = position(_sort, @"", YES, x, 35);
+    x = position(_bulk, narrow ? @"Правка" : @"Массовая правка", NO, x + 3, narrow ? 96 : 169);
+    x = position(_frequencies, @"Значения", compact, x + 4, 112);
+    x = position(_charts, @"", YES, x, 35);
+    x = position(_format, @"Формат", compact, x, 107);
     place(_search, w - 55 - searchW, 10, searchW, 28);
     place(_replaceToggle, w - 46, 8, 34, 32);
     CGFloat y = 49;
@@ -241,7 +272,19 @@ static void flat(NSTextField *v) {
     CGFloat fieldW = (_table && _table->height() > 1000000) ? 111 : 88;
     place(_address, 6, 9, fieldW - 12, 19);
     place(_sep4, fieldW, 8, 1, 20);
-    place(_value, fieldW + 11, 9, w - fieldW - 61, 20);
+    CGFloat resetW = _clearFilters.hidden
+                         ? 0
+                         : std::clamp<CGFloat>(
+                               ceil([_clearFilters.title
+                                        sizeWithAttributes:@{NSFontAttributeName : Font(12, NSFontWeightSemibold)}]
+                                        .width) +
+                                   51,
+                               119, std::min<CGFloat>(310, w * .31));
+    CGFloat trailing = _confirmDraft.hidden ? 49 : 210;
+    place(_value, fieldW + 11, 9, w - fieldW - 12 - trailing - resetW, 20);
+    place(_clearFilters, w - trailing - resetW, 5, MAX(0, resetW - 4), 27);
+    place(_discardDraft, w - 207, 5, 104, 27);
+    place(_confirmDraft, w - 100, 5, 88, 27);
     place(_expand, w - 45, 4, 32, 29);
     y += 37;
     place(_grid, 0, y, w, h - y - 35);
@@ -289,8 +332,10 @@ static void flat(NSTextField *v) {
         return;
     self.window.documentEdited = self.dirty;
     self.window.representedURL = _sample ? nil : _fileURL;
-    self.window.title =
-        _fileURL ? (_sample ? @"Маршруты.csv — пример bloodCSV" : _fileURL.lastPathComponent) : @"Без названия.csv";
+    self.window.title = _fileURL
+                            ? (_sample ? [_fileURL.lastPathComponent stringByAppendingString:@" — пример bloodCSV"]
+                                       : _fileURL.lastPathComponent)
+                            : @"Без названия.csv";
     [self updateUndo];
     _pin.selected = _header;
     _pin.enabled = _table->height() > 1;
@@ -315,7 +360,11 @@ static void flat(NSTextField *v) {
         _root.needsLayout = YES;
     }
     _counts.toolTip = @"Количество строк данных без заголовка, число столбцов и размер файла на диске";
-    if (_message.length) {
+    if (_grid.editing || _editingBar) {
+        _info.stringValue = @"↩  Вниз      ⇥  Вправо      Esc  Отменить";
+        _info.toolTip =
+            @"Return подтвердит ввод и перейдёт вниз, Tab — вправо. Для обратного направления удерживайте Shift.";
+    } else if (_message.length) {
         _info.stringValue = _message;
         _info.toolTip = _message;
     } else if (_table->source->malformed) {
@@ -345,6 +394,63 @@ static void flat(NSTextField *v) {
         }
     });
 }
+// A search can finish between two keystrokes. Do not let it move focus,
+// replace the draft or commit only a prefix of what the user typed.
+- (void)publishRows {
+    _pendingRows = YES;
+    if (_grid.editing || _editingBar || _waitingFind || _closing)
+        return;
+    _pendingRows = NO;
+    [_grid setResults:_results filter:_filter.selected within:_quickRows];
+    [self updateFindButtons];
+    [self refreshStatus];
+}
+- (void)publishWhenIdle {
+    if (!_pendingRows)
+        return;
+    __weak PKEditor *weak = self;
+    Main(^{
+        PKEditor *s = weak;
+        if (s && s->_pendingRows)
+            [s publishRows];
+    });
+}
+- (void)editingStateChanged {
+    BOOL active = _editingBar || _grid.editing;
+    if (_expand.hidden == active)
+        return;
+    _expand.hidden = active;
+    _confirmDraft.hidden = _discardDraft.hidden = !active;
+    _root.needsLayout = YES;
+    [self refreshStatus];
+}
+- (void)discardDraft:(id)sender {
+    if (_editingBar) {
+        _editingBar = NO;
+        [_grid mirrorDraft:nil];
+        [_value abortEditing];
+    }
+    [_grid finishEditing:NO];
+    [self editingStateChanged];
+    [self publishWhenIdle];
+    [self focusGrid];
+    [self gridSelectionChanged];
+}
+- (void)confirmDraft:(id)sender {
+    [self commitControls];
+    [self focusGrid];
+    [self gridSelectionChanged];
+}
+- (void)showDraft:(NSString *)draft {
+    [self editingStateChanged];
+    if (!draft) {
+        [self publishWhenIdle];
+        [self gridSelectionChanged];
+        return;
+    }
+    if (!_editingBar)
+        _value.stringValue = DisplayValue(draft);
+}
 - (void)gridSelectionChanged {
     if (!_table)
         return;
@@ -352,6 +458,12 @@ static void flat(NSTextField *v) {
     _value.enabled = _grid.rowCount > 0 && !_busy;
     _expand.enabled = _value.enabled;
     _sort.enabled = _value.enabled;
+    _quickTool.enabled = _bulk.enabled = _charts.enabled = !_busy;
+    BOOL sorted = _table->sortColumn == _grid.selection.col;
+    _sort.selected = sorted;
+    _sort.glyph = sorted ? (_table->ascending ? @"arrow.down" : @"arrow.up") : @"arrow.up.arrow.down";
+    _sort.toolTip = sorted && _table->ascending ? @"Сортировать по убыванию" : @"Сортировать по возрастанию";
+    _sort.accessibilityLabel = _sort.toolTip;
     if (!_grid.rowCount) {
         _address.stringValue = @"";
         _value.stringValue = @"";
@@ -364,7 +476,7 @@ static void flat(NSTextField *v) {
         return;
     if (!_address.currentEditor)
         _address.stringValue = [NSString stringWithFormat:@"%@%u", NSStr(columnName(c)), r + (_header ? 0 : 1)];
-    if (!_editingBar) {
+    if (!_editingBar && !_grid.editing) {
         Reader rd(*_table);
         View value = rd.one(r, c).value_or(View{});
         BOOL longText = value.size() > 8192;
@@ -442,8 +554,7 @@ static void flat(NSTextField *v) {
     }
     Id row = Id(line - (_header ? 0 : 1));
     if ([_grid display:row] == none) {
-        _filter.selected = NO;
-        [_grid setResults:_results filter:NO];
+        [self clearFilters:nil];
     }
     [_grid selectPhysical:row column:*col];
     [self refreshStatus];
@@ -452,15 +563,19 @@ static void flat(NSTextField *v) {
     if (!_editingBar)
         return;
     _editingBar = NO;
+    [_grid mirrorDraft:nil];
+    [self editingStateChanged];
     NSString *text = _value.currentEditor ? _value.currentEditor.string : _value.stringValue;
     if (![text isEqualToString:_originalValue])
         [self editValue:text row:_barRow col:_barCol];
+    [self publishWhenIdle];
 }
 - (void)controlTextDidBeginEditing:(NSNotification *)n {
     if (n.object == _search)
         [self activateFind:_replaceMode];
     if (n.object == _value) {
         _editingBar = YES;
+        [self editingStateChanged];
         _barRow = [_grid physical:_grid.selection.row];
         _barCol = _grid.selection.col;
         _originalValue = NSStr(_table->cell(_barRow, _barCol));
@@ -481,6 +596,8 @@ static void flat(NSTextField *v) {
         [self gridSelectionChanged];
 }
 - (void)controlTextDidChange:(NSNotification *)n {
+    if (n.object == _value && _editingBar)
+        [_grid mirrorDraft:_value.currentEditor.string ?: _value.stringValue];
     if (n.object == _search && !_suppressSearch) {
         [self activateFind:_replaceMode];
         [self refreshFind:YES];
@@ -490,8 +607,9 @@ static void flat(NSTextField *v) {
     if (action == @selector(cancelOperation:)) {
         if (v == _search || v == _newText)
             [self closeFind:nil];
+        else if (v == _value)
+            [self discardDraft:nil];
         else {
-            _editingBar = NO;
             [self focusGrid];
             [self gridSelectionChanged];
         }
@@ -648,7 +766,10 @@ static void flat(NSTextField *v) {
                 self->_header = data->source->header;
                 self->_undo.clear();
                 self->_redo.clear();
-                [self presentTable:data reset:YES selection:{}];
+                BOOL logSample = sample && [file.lastPathComponent isEqual:@"Журнал.csv"];
+                [self presentTable:data reset:YES selection:logSample ? Selection::cell(4, 3) : Selection{}];
+                if (logSample)
+                    [self status:@"Введите число или нажмите стрелку в заголовке"];
                 if (!sample)
                     [self.coordinator rememberURL:file];
                 [self focusGrid];
@@ -685,12 +806,32 @@ static void flat(NSTextField *v) {
     });
 }
 - (void)presentTable:(Snapshot)table reset:(BOOL)reset selection:(Selection)selection {
+    [self presentTable:std::move(table) reset:reset selection:selection keepLeadingColumns:NO];
+}
+- (void)presentTable:(Snapshot)table
+                 reset:(BOOL)reset
+             selection:(Selection)selection
+    keepLeadingColumns:(BOOL)append {
     if (_pendingFind)
         _pendingFind->store(true);
     _pendingFind.reset();
     _results.reset();
     _waitingFind = NO;
     ++_searchVersion;
+    _pendingRows = NO;
+    BOOL keep =
+        !reset && _table && table && (append || _table->width() == table->width()) && _grid.header == _header;
+    if (!keep)
+        _columnFilters.clear();
+    else if (append)
+        _columnFilters.erase(_columnFilters.lower_bound(table->width()), _columnFilters.end());
+    if (!keep || _table->height() != table->height() || _table->sortColumn != table->sortColumn ||
+        _table->ascending != table->ascending)
+        _fixedRows.reset();
+    _quickRows.reset();
+    [_quickPopover close];
+    _quickPopover = nil;
+    [self updateQuickState];
     _table = std::move(table);
     _header = _header && _table->height() > 1;
     [_grid install:_table header:_header resetWidths:reset];
@@ -699,7 +840,9 @@ static void flat(NSTextField *v) {
     if (_isFind)
         [self scopeOptions];
     [self refresh];
-    if (_isFind && _search.stringValue.length)
+    if (!_columnFilters.empty() || _fixedRows)
+        [self reapplyFilters];
+    else if (_isFind && _search.stringValue.length)
         [self refreshFind:NO];
 }
 - (void)recordCurrent:(NSString *)name {
@@ -732,10 +875,14 @@ static void flat(NSTextField *v) {
     _redo.clear();
 }
 - (void)apply:(Snapshot)model action:(NSString *)name select:(Selection)selection {
+    [self apply:std::move(model) action:name select:selection appendColumns:NO];
+}
+- (void)apply:(Snapshot)model action:(NSString *)name select:(Selection)selection appendColumns:(BOOL)append {
     if (!_table || !model || model == _table)
         return;
     [self recordCurrent:name];
-    [self presentTable:std::move(model) reset:NO selection:selection];
+    _undo.back().preserveLeadingColumns = append;
+    [self presentTable:std::move(model) reset:NO selection:selection keepLeadingColumns:append];
 }
 - (void)mutate:(NSString *)name select:(Selection)selection change:(std::function<void(Table&)>)fn {
     if (!_table || _busy)
@@ -807,9 +954,9 @@ static void flat(NSTextField *v) {
         before.row = [_grid physical:before.row] - (_header ? 1 : 0);
         before.endRow = [_grid physical:before.endRow] - (_header ? 1 : 0);
     }
-    to.push_back({_table, before, bool(_header), rev.action});
+    to.push_back({_table, before, bool(_header), rev.action, rev.preserveLeadingColumns});
     _header = rev.header;
-    [self presentTable:rev.table reset:NO selection:rev.selection];
+    [self presentTable:rev.table reset:NO selection:rev.selection keepLeadingColumns:rev.preserveLeadingColumns];
     [_grid select:rev.selection reveal:rev.selection.count() == 1];
     [self focusGrid];
     [self status:[NSString stringWithFormat:@"%@ «%@»", undo ? @"Отменено" : @"Повторено", NSStr(rev.action)]];
@@ -837,6 +984,24 @@ static void flat(NSTextField *v) {
         return;
     try {
         auto fresh = std::make_shared<Table>(*_table);
+        // Only one visible cell changed. The other filters and all other rows
+        // are still valid. Keep immutable views used by outstanding searches.
+        std::shared_ptr<Results> narrowed;
+        if (_quickRows && _columnFilters.contains(c) && !(_header && r == 0)) {
+            auto& criterion = _columnFilters.at(c);
+            const bool keep = criterion.op == "in" ? criterion.choices.contains(newValue)
+                                                   : studio::conditionTest(criterion)(newValue);
+            if (!keep) {
+                auto& rows = _quickRows->rows;
+                auto it = std::lower_bound(rows.begin(), rows.end(), r);
+                if (it != rows.end() && *it == r) {
+                    narrowed = std::make_shared<Results>();
+                    narrowed->rows.reserve(rows.size() - 1);
+                    narrowed->rows.insert(narrowed->rows.end(), rows.begin(), it);
+                    narrowed->rows.insert(narrowed->rows.end(), it + 1, rows.end());
+                }
+            }
+        }
         fresh->put(r, c, std::move(newValue));
         [self recordCurrent:@"Изменение ячейки"];
         _table = fresh;
@@ -846,6 +1011,11 @@ static void flat(NSTextField *v) {
         self.window.documentEdited = self.dirty;
         [self updateUndo];
         [self gridSelectionChanged];
+        if (narrowed) {
+            _quickRows = std::move(narrowed);
+            _pendingRows = YES;
+            [self publishWhenIdle];
+        }
         if (_isFind) {
             if (_needsScope)
                 [self scopeOptions];
@@ -902,6 +1072,8 @@ static void flat(NSTextField *v) {
 }
 - (void)windowWillClose:(NSNotification *)n {
     _closing = YES;
+    [_quickPopover close];
+    _quickPopover = nil;
     if (_task)
         _task->store(true);
     if (_pendingFind)

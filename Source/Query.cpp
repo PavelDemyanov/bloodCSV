@@ -159,6 +159,15 @@ struct Match {
 };
 } // namespace
 
+std::function<bool(View)> predicate(const Query& q) {
+    auto plan = std::make_shared<Match>(q);
+    return [plan](View v) { return plan->matches(v); };
+}
+std::function<string(View)> substitution(const Query& q, string replacement) {
+    auto plan = std::make_shared<Match>(q);
+    return [plan, replacement = std::move(replacement)](View v) { return plan->substitute(v, replacement); };
+}
+
 std::vector<Id> matchingValues(const Distribution& values, View needle, const Cancel& cancel) {
     std::vector<Id> rows;
     rows.reserve(values.items.size());
@@ -177,7 +186,7 @@ std::vector<Id> matchingValues(const Distribution& values, View needle, const Ca
     return rows;
 }
 
-Results search(const Table& table, const Query& q, const Cancel& cancel) {
+Results search(const Table& table, const Query& q, const Cancel& cancel, const std::vector<Id> *visible) {
     Results result;
     result.query = q;
     if (q.text.empty() || q.firstRow >= table.height() || (q.column != none && q.column >= table.width()))
@@ -203,7 +212,27 @@ Results search(const Table& table, const Query& q, const Cancel& cancel) {
     };
     Reader rd(table);
     const bool direct = !plan.rx && (!src.format.quote || q.text.find(char(src.format.quote)) == string::npos);
-    if (direct) {
+    // Small selections avoid scanning the whole file. For dense results, keep
+    // the vectorized scanner and discard hidden matches before storing them.
+    std::vector<bool> allowed;
+    if (visible && (!direct || visible->size() < 2048 || visible->size() < table.height() / 24)) {
+        size_t i = 0;
+        for (Id r : *visible) {
+            if (!(i++ & 255))
+                poll(cancel);
+            one(rd, r);
+        }
+    } else if (direct) {
+        if (visible) {
+            allowed.resize(table.height());
+            size_t i = 0;
+            for (Id r : *visible) {
+                if (!(i++ & 65535))
+                    poll(cancel);
+                if (r < table.height())
+                    allowed[r] = true;
+            }
+        }
         Id col = q.column == none ? none : table.cols[q.column];
         const bool sameRows = table.rows.identity(), sameCols = table.cols.identity();
         std::vector<Id> rowMap, colMap;
@@ -229,7 +258,7 @@ Results search(const Table& table, const Query& q, const Cancel& cancel) {
                 if (original >= src.records.size() || c >= src.width)
                     throw std::runtime_error("Неверный адрес ячейки.");
                 Id row = sameRows ? original : rowMap[original];
-                if (row == none || row < q.firstRow)
+                if (row == none || row < q.firstRow || (visible && !allowed[row]))
                     continue;
                 if (!sameCols)
                     c = colMap[c];
@@ -242,13 +271,14 @@ Results search(const Table& table, const Query& q, const Cancel& cancel) {
             if (sameRows)
                 table.edits.each([&](Id id) {
                     poll(cancel);
-                    one(rd, id);
+                    if (!visible || (id < table.height() && allowed[id]))
+                        one(rd, id);
                 });
             else
                 for (Id r = q.firstRow; r < table.height(); r++) {
                     if ((r & 8191) == 0)
                         poll(cancel);
-                    if (table.edits.lookup(table.rows[r]))
+                    if ((!visible || allowed[r]) && table.edits.lookup(table.rows[r]))
                         one(rd, r);
                 }
         }
@@ -263,7 +293,10 @@ Results search(const Table& table, const Query& q, const Cancel& cancel) {
     }
     poll(cancel);
     result.rows.reserve(std::min<size_t>(found.size(), table.height()));
+    size_t i = 0;
     for (auto key : found) {
+        if (!(i++ & 65535))
+            poll(cancel);
         Id row = rowOf(key);
         if (result.rows.empty() || result.rows.back() != row)
             result.rows.push_back(row);
@@ -299,7 +332,7 @@ Table replace(const Table& t, const Results& matches, View replacement, const Ca
     auto& src = *t.source;
     Format f = src.format;
     if (!f.quote)
-        f.quote = '"';
+        f.quote = f.separator == '"' ? '\'' : '"';
     bool canReuse = src.format.quote == f.quote && t.cols.identity() && t.width() == src.width;
     string data;
     data.reserve(src.text.size());
@@ -309,7 +342,8 @@ Table replace(const Table& t, const Results& matches, View replacement, const Ca
             poll(cancel);
         Id id = t.rows[r];
         bool hit = k < hits.size() && rowOf(hits[k]) == r;
-        if (!hit && canReuse && id < src.records.size() && !t.edits.lookup(id))
+        if (!hit && canReuse && id < src.records.size() && !t.edits.lookup(id) &&
+            !(data.empty() && src.raw(id).starts_with("\xef\xbb\xbf")))
             data += src.raw(id);
         else {
             rd.select(r);
@@ -319,12 +353,15 @@ Table replace(const Table& t, const Results& matches, View replacement, const Ca
                     data += char(f.separator);
                 if (k < hits.size() && hits[k] == addr(r, c)) {
                     string sub = plan.substitute(rd.value(c), replacement);
-                    appendEncoded(data, sub, f);
+                    appendEncoded(data, sub, f, data.empty() && sub.starts_with("\xef\xbb\xbf"));
                     ++k;
-                } else if (src.format.quote == f.quote && rd.original(c))
+                } else if (src.format.quote == f.quote && rd.original(c) &&
+                           !(data.empty() && rd.raw(c).starts_with("\xef\xbb\xbf")))
                     data += rd.raw(c);
-                else
-                    appendEncoded(data, rd.value(c), f);
+                else {
+                    auto v = rd.value(c);
+                    appendEncoded(data, v, f, data.empty() && v.starts_with("\xef\xbb\xbf"));
+                }
             }
         }
         auto old = src.originalBreak(id);
@@ -338,7 +375,7 @@ Table replace(const Table& t, const Results& matches, View replacement, const Ca
     Table out(parse(std::move(data), {Encoding::UTF8, f.separator, f.quote, 0, false}, cancel));
     out.output = t.output;
     out.normalizeLines = t.normalizeLines;
-    if (out.height() != t.height())
+    if (out.height() != t.height() || out.width() > t.width())
         throw std::runtime_error("Нарушена структура CSV. Замена отменена.");
     if (out.width() < t.width())
         out.addColumns(out.width(), t.width() - out.width(), true);

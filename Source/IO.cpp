@@ -337,6 +337,28 @@ string serialize(const Table& t, const Cancel& cancel) {
                     appendEncoded(out, rd.value(c), f);
             }
         }
+        if (!r && !f.directive) {
+            // Moving a data row to the top must not turn its first value into
+            // a byte order mark or an Excel delimiter declaration on reopen.
+            bool directive = endLine && out.size() == 5 && (out[0] == 's' || out[0] == 'S') &&
+                             (out[1] == 'e' || out[1] == 'E') && (out[2] == 'p' || out[2] == 'P') &&
+                             out[3] == '=' && uint8_t(out[4]) < 128;
+            if (directive || (!f.bom && out.starts_with("\xef\xbb\xbf"))) {
+                if (!f.quote)
+                    throw std::runtime_error(
+                        "Первое значение похоже на служебный заголовок. Включите кавычки при сохранении.");
+                out.clear();
+                rd.select(r);
+                for (Id c = 0; c < rd.count(); ++c) {
+                    if (c)
+                        out.push_back(f.separator);
+                    if (c && same && rd.original(c))
+                        out.append(rd.raw(c));
+                    else
+                        appendEncoded(out, rd.value(c), f, !c);
+                }
+            }
+        }
         if (!endLine && at == out.size() && r > 0) {
             if (f.quote)
                 appendEncoded(out, "", f, true);
@@ -358,6 +380,10 @@ string serialize(const Table& t, const Cancel& cancel) {
 
 Stamp save(const Table& table, const string& path, std::optional<Stamp> expected, const Cancel& cancel) {
     auto out = serialize(table, cancel);
+    return writeAtomic(out, path, expected, cancel);
+}
+
+Stamp writeAtomic(View out, const string& path, std::optional<Stamp> expected, const Cancel& cancel) {
     poll(cancel);
     auto pos = path.rfind('/');
     string temp = (pos == string::npos ? "" : path.substr(0, pos + 1)) + ".bloodcsv-XXXXXXXX";

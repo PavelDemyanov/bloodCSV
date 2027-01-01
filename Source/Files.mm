@@ -223,17 +223,18 @@ using namespace pk;
     [self savePanel:t suffix:@" — выделение"];
 }
 - (void)exportVisible:(id)sender {
-    if (!_table || _busy || _waitingFind || !_grid.filtered || !_results || !_grid.rowCount)
+    if (!_table || _busy || _waitingFind || !_grid.filtered || !_grid.rowCount)
         return;
     [self commitControls];
-    if (!_results || _waitingFind)
+    auto visible = _grid.visibleRows;
+    if (!visible || _waitingFind)
         return;
     auto t = std::make_shared<Table>(*_table);
     std::vector<Id> rows;
-    rows.reserve(_results->rows.size() + 1);
+    rows.reserve(visible->rows.size() + 1);
     if (_header)
         rows.push_back(_table->rows[0]);
-    for (Id r : _results->rows)
+    for (Id r : visible->rows)
         rows.push_back(_table->rows[r]);
     t->rows.project(std::move(rows));
     [self savePanel:t suffix:@" — фильтр"];

@@ -108,3 +108,16 @@ test "single column lookup respects escaped delimiters and trailing empties" {
     assert field_at(row, ';', '"', 2) == 34359738376
     assert field_at(row, ';', '"', 3) == std.u64.MAX
 }
+
+test "bulk decimal parsing preserves scale separator and sign" {
+    assert decimal_parts(std.bytes.of_str("-0012,30")) == (1230u64 | (2u64 << 52) | (3u64 << 56))
+    assert decimal_parts(std.bytes.of_str("+15")) == 15
+    assert decimal_parts(std.bytes.of_str("1.2.3")) == std.u64.MAX
+    assert decimal_parts(std.bytes.of_str("1e-8")) == std.u64.MAX
+    assert decimal_parts(std.bytes.of_str("-")) == std.u64.MAX
+}
+test "bulk whitespace classifier" {
+    assert space_class(std.bytes.of_str("  \r\n\t")) == 0
+    assert space_class(std.bytes.of_str("Цена")) == 2
+    assert space_class(std.bytes.of_str("                                                                   0")) == 1
+}

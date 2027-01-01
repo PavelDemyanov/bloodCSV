@@ -1,6 +1,6 @@
 ok: check
 ok: 0 lint findings
-ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0
+ok listed=0 picked=12 executed=12 passed=12 failed=0 skipped=0 refused=0
 formats OK
 axes OK
 edit/search/sort OK
@@ -8,7 +8,8 @@ atomic save OK
 randomized records OK
 column distribution OK
 parallel search/replace OK
-2032109 checks passed
+2032117 checks passed
+PASS 20156 checks in the bulk editor
 Independent csv + encoding checks: 300 / 300
 formats OK
 axes OK
@@ -17,4 +18,5 @@ atomic save OK
 randomized records OK
 column distribution OK
 parallel search/replace OK
-2032109 checks passed
+2032117 checks passed
+PASS 20156 checks in the bulk editor

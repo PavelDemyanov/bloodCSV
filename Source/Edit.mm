@@ -19,7 +19,7 @@ struct VisibleSelection {
 
 @implementation PKEditor (EditActions)
 - (VisibleSelection)visibleSelection {
-    return {_grid.selection, _header ? 1u : 0u, _grid.filtered ? _results : nullptr};
+    return {_grid.selection, _header ? 1u : 0u, _grid.visibleRows};
 }
 - (void)insertRowAfter:(BOOL)after {
     [self commitControls];
@@ -31,7 +31,7 @@ struct VisibleSelection {
                  : _table->height();
     Id col = _grid.selection.col;
     if (_grid.filtered)
-        [self closeFind:nil];
+        [self clearFilters:nil];
     auto s = Selection::cell(row - start, col);
     [self mutate:@"Вставка строки" select:s change:[=](Table& t) { t.addRows(row); }];
     [_grid select:s reveal:YES];
@@ -49,7 +49,7 @@ struct VisibleSelection {
         return;
     Id c = after ? _grid.selection.right() + 1 : _grid.selection.left();
     if (_grid.filtered)
-        [self closeFind:nil];
+        [self clearFilters:nil];
     auto sel = Selection::cell(_grid.selection.row, c);
     [self mutate:@"Вставка столбца" select:sel change:[=](Table& t) { t.addColumns(c); }];
     [_grid select:sel reveal:YES];
@@ -129,7 +129,7 @@ struct VisibleSelection {
         return out;
     };
     if (_grid.filtered)
-        [self closeFind:nil];
+        [self clearFilters:nil];
     [self asyncChange:@"Дублирование строк" select:Selection::cell(at - v.first, s.col) build:build];
 }
 - (void)shiftCells:(BOOL)insert {
@@ -276,7 +276,7 @@ struct VisibleSelection {
         if (!csv)
             [p setString:text forType:NSStr(customType)];
         if (cut) {
-            if (v.result != (self.grid.filtered ? self->_results : nullptr)) {
+            if (v.result != self.grid.visibleRows) {
                 [self status:@"Фильтр изменился. Данные скопированы без удаления."];
                 return;
             }
@@ -492,24 +492,10 @@ struct VisibleSelection {
     [m addItem:MenuIcon(@"По возрастанию", @selector(sortAscending:), @"arrow.up", self)];
     [m addItem:MenuIcon(@"По убыванию", @selector(sortDescending:), @"arrow.down", self)];
 }
-- (void)showSort:(id)sender {
-    auto m = [NSMenu new];
-    auto c = _grid.selection.col;
-    NSString *title = _header ? DisplayValue(NSStr(_table->cell(0, c))) : @"";
-    if (title.length > 45)
-        title = [[title substringToIndex:42] stringByAppendingString:@"…"];
-    [m addItem:[NSMenuItem sectionHeaderWithTitle:[NSString stringWithFormat:@"Столбец %@  %@",
-                                                                             NSStr(columnName(c)), title]]];
-    [self addSortItems:m];
-    [m addItem:NSMenuItem.separatorItem];
-    auto skip = MenuIcon(@"Первая строка — заголовок", @selector(changeHeader:), @"", self);
-    skip.state = _header ? NSControlStateValueOn : NSControlStateValueOff;
-    [m addItem:skip];
-    [m popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSHeight(_sort.bounds) + 3) inView:_sort];
-}
 - (NSMenu *)menuForArea:(GridArea)part {
     auto m = [NSMenu new];
     if (part == GridArea::Columns) {
+        [m addItem:MenuIcon(@"Фильтр…", @selector(filterCurrentColumn:), @"line.3.horizontal.decrease", self)];
         [m addItem:MenuIcon(@"Значения столбца…", @selector(inspectColumn:), @"chart.bar.xaxis", self)];
         [m addItem:MenuIcon(@"Искать в этом столбце…", @selector(findInColumn:), @"magnifyingglass", self)];
         if (_header)
@@ -519,13 +505,18 @@ struct VisibleSelection {
         [self addSortItems:m];
         [m addItem:NSMenuItem.separatorItem];
     }
+    if (part != GridArea::Corner) {
+        [m addItem:MenuIcon(@"Массовая правка…", @selector(openStudio:), @"wand.and.stars", self)];
+        [m addItem:MenuIcon(@"График…", @selector(openCharts:), @"chart.xyaxis.line", self)];
+        [m addItem:NSMenuItem.separatorItem];
+    }
     if (part == GridArea::Cells) {
         [m addItem:MenuIcon(@"Редактировать ячейку…", @selector(openCellSheet:), @"square.and.pencil", self)];
         [m addItem:MenuIcon(@"Найти такое же значение", @selector(findSelection:), @"magnifyingglass", self)];
         [m addItem:MenuIcon(@"Фильтр по этому значению", @selector(filterValue:),
                             @"line.3.horizontal.decrease.circle", self)];
         if (_grid.filtered)
-            [m addItem:MenuIcon(@"Снять фильтр", @selector(closeFind:), @"xmark.circle", self)];
+            [m addItem:MenuIcon(@"Снять фильтры", @selector(clearFilters:), @"xmark.circle", self)];
         [m addItem:NSMenuItem.separatorItem];
     }
     [m addItem:MenuIcon(@"Вырезать", @selector(cut:), @"scissors", self)];
@@ -561,7 +552,7 @@ struct VisibleSelection {
     SEL a = item.action;
     if (a == @selector(cancelJob:))
         return _busy;
-    if (_busy || !_table)
+    if (_busy || !_table || self.window.attachedSheet)
         return NO;
     if (a == @selector(undoChange:) || a == @selector(redoChange:)) {
         BOOL undo = a == @selector(undoChange:);
@@ -590,7 +581,7 @@ struct VisibleSelection {
     if (a == @selector(fillDown:))
         return _grid.selection.height() > 1;
     if (a == @selector(filterResults:))
-        item.state = _grid.filtered ? NSControlStateValueOn : NSControlStateValueOff;
+        item.state = _filter.selected ? NSControlStateValueOn : NSControlStateValueOff;
     if (a == @selector(nextMatch:) || a == @selector(previousMatch:))
         return _results && !_results->cells.empty() && !_waitingFind;
     if (a == @selector(zoomIn:))

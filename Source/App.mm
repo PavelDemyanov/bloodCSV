@@ -79,6 +79,8 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
     NSArray<NSString *> *args = NSProcessInfo.processInfo.arguments;
     if ([args containsObject:@"--demo"])
         [self openDemo:nil];
+    else if ([args containsObject:@"--log"])
+        [self openLog:nil];
     else if ([args containsObject:@"--new"])
         [self newDocument:nil];
     else if (_documents.count == 0) {
@@ -108,7 +110,13 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
     [NSApp activate];
 }
 - (void)openDemo:(id)sender {
-    auto url = [NSBundle.mainBundle URLForResource:@"Маршруты" withExtension:@"csv"];
+    [self example:@"Маршруты"];
+}
+- (void)openLog:(id)sender {
+    [self example:@"Журнал"];
+}
+- (void)example:(NSString *)name {
+    auto url = [NSBundle.mainBundle URLForResource:name withExtension:@"csv"];
     if (!url) {
         Alert(NSApp.keyWindow, @"Пример не найден", @"Проверьте комплектность приложения.");
         return;
@@ -258,13 +266,20 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
     blank.textSize = 14;
     blank.frame = NSMakeRect(mid - 114, 335, 228, 38);
     [bg addSubview:blank];
-    auto demo =
-        Tool(@"tablecells", @"Открыть пример", @"Попробовать редактор на примере", self, @selector(openDemo:));
-    demo.textSize = 12;
-    demo.iconSize = 13;
-    demo.subtle = YES;
-    demo.frame = NSMakeRect(mid - 92, 409, 184, 31);
+    auto examples = Label(@"Примеры", 11.5, NSFontWeightMedium, Quiet());
+    examples.alignment = NSTextAlignmentCenter;
+    examples.frame = NSMakeRect(mid - 65, 393, 130, 17);
+    [bg addSubview:examples];
+    auto demo = Tool(@"tablecells", @"Маршруты", @"Попробовать поиск и массовую правку на примере", self,
+                     @selector(openDemo:));
+    auto log = Tool(@"chart.xyaxis.line", @"Журнал", @"Попробовать фильтр, графики и карту на примере", self,
+                    @selector(openLog:));
+    demo.textSize = log.textSize = 12.5;
+    demo.iconSize = log.iconSize = 13;
+    demo.frame = NSMakeRect(mid - 125, 414, 128, 31);
+    log.frame = NSMakeRect(mid + 4, 414, 110, 31);
     [bg addSubview:demo];
+    [bg addSubview:log];
     if (recent) {
         auto title = Label(@"Недавние файлы", 18, NSFontWeightSemibold);
         title.frame = NSMakeRect(384, 54, 325, 27);

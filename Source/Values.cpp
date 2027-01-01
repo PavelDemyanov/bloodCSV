@@ -12,11 +12,12 @@ struct ValueHash {
 // A column can be mostly unique identifiers. Keep an exact frequency for every
 // displayed entry while bounding the extra memory such a column can consume.
 // The summary of numeric and missing fields always covers the entire column.
-Distribution distribution(const Table& table, Id column, Id firstRow, const Cancel& cancel) {
+Distribution distribution(const Table& table, Id column, Id firstRow, const Cancel& cancel,
+                          const std::vector<Id> *rows) {
     if (column >= table.width() || firstRow > table.height())
         throw std::out_of_range("Не найден столбец.");
     Distribution result;
-    result.total = table.height() - firstRow;
+    result.total = rows ? rows->size() : table.height() - firstRow;
     constexpr size_t maxItems = 100000;
     constexpr size_t maxBytes = 12 * 1024 * 1024;
     size_t used = 0;
@@ -26,8 +27,11 @@ Distribution distribution(const Table& table, Id column, Id firstRow, const Canc
     };
     std::unordered_map<string, Counter, ValueHash, std::equal_to<>> map;
     Reader rd(table);
-    for (Id r = firstRow; r < table.height(); ++r) {
-        if ((r & 1023) == 0)
+    for (Id index = 0; index < result.total; ++index) {
+        Id r = rows ? rows->at(index) : firstRow + index;
+        if (r >= table.height())
+            throw std::out_of_range("Проверьте диапазон строк.");
+        if ((index & 1023) == 0)
             poll(cancel);
         auto field = rd.one(r, column);
         if (!field) {

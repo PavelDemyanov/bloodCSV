@@ -217,7 +217,8 @@ struct Distribution {
     Id total = 0, empty = 0, absent = 0, numbers = 0, omitted = 0;
     double minimum = 0, maximum = 0, sum = 0;
 };
-Distribution distribution(const Table&, Id column, Id firstRow, const Cancel& cancel = {});
+Distribution distribution(const Table&, Id column, Id firstRow, const Cancel& cancel = {},
+                          const std::vector<Id> *rows = nullptr);
 std::vector<Id> matchingValues(const Distribution&, View needle, const Cancel& cancel = {});
 
 struct Query {
@@ -232,7 +233,9 @@ struct Results {
     std::vector<Id> rows;
     bool contains(Id r, Id c) const { return std::binary_search(cells.begin(), cells.end(), addr(r, c)); }
 };
-Results search(const Table&, const Query&, const Cancel& cancel = {});
+std::function<bool(View)> predicate(const Query&);
+std::function<string(View)> substitution(const Query&, string);
+Results search(const Table&, const Query&, const Cancel& cancel = {}, const std::vector<Id> *visible = nullptr);
 Table replace(const Table&, const Results&, View replacement, const Cancel& cancel = {});
 string replaceValue(const Query&, View value, View replacement);
 Table sorted(const Table&, Id column, bool ascending, Id firstRow, const Cancel& cancel = {});
@@ -244,6 +247,7 @@ std::optional<Id> columnIndex(View letters);
 // spans and original line breaks of untouched cells whenever possible.
 void appendEncoded(string& dst, View value, const Format& format, bool force = false);
 string serialize(const Table&, const Cancel& cancel = {});
+Stamp writeAtomic(View bytes, const string& path, std::optional<Stamp> expected, const Cancel& cancel = {});
 Stamp save(const Table& table, const string& path, std::optional<Stamp> expected = {}, const Cancel& cancel = {});
 struct Conflict : std::runtime_error {
     using std::runtime_error::runtime_error;

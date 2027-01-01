@@ -1,5 +1,6 @@
 #pragma once
 #import "Grid.h"
+#include "Studio.hpp"
 #include <deque>
 #import <Carbon/Carbon.h>
 
@@ -8,8 +9,9 @@ struct Revision {
     Selection selection;
     bool header = false;
     std::string action;
+    bool preserveLeadingColumns = false;
 };
-@class PKEditor;
+@class PKEditor, PKStudio;
 @protocol PKOwner
 - (void)closed:(PKEditor *)editor;
 - (void)rememberURL:(NSURL *)url;
@@ -25,8 +27,14 @@ struct Revision {
     std::deque<Revision> _undo, _redo;
     std::shared_ptr<const pk::Results> _results;
     pk::Cancel _task, _pendingFind;
+    std::map<pk::Id, pk::studio::Condition> _columnFilters;
+    std::shared_ptr<const pk::Results> _quickRows, _fixedRows;
+    NSPopover *_quickPopover;
+    PKStudio *_studio;
+    NSArray<NSString *> *_variants;
+    PKTool *_quickTool, *_clearFilters, *_bulk, *_charts;
     BOOL _sample, _closing, _saving, _header, _busy, _isFind, _replaceMode, _editingBar, _suppressSearch;
-    BOOL _waitingFind, _needsScope;
+    BOOL _waitingFind, _needsScope, _pendingRows;
     uint64_t _statusEpoch, _searchVersion, _recentBytes;
     NSString *_message, *_originalValue;
     pk::Id _barRow, _barCol;
@@ -34,7 +42,7 @@ struct Revision {
     PKPane *_root, *_toolbar, *_searchRow, *_replaceRow, *_formula, *_foot, *_cover;
     PKGrid *_grid;
     PKTool *_open, *_save, *_undoTool, *_redoTool, *_insert, *_sort, *_format, *_replaceToggle, *_frequencies,
-        *_expand, *_pin, *_summary, *_zoom;
+        *_expand, *_pin, *_summary, *_zoom, *_discardDraft, *_confirmDraft;
     PKTool *_matchCase, *_whole, *_regex, *_filter, *_previous, *_following, *_done, *_cancel;
     NSView *_sep1, *_sep2, *_sep3, *_sep4, *_sep5;
     NSSearchField *_search;
@@ -61,6 +69,7 @@ struct Revision {
 - (void)updateUndo;
 - (void)presentTable:(pk::Snapshot)table reset:(BOOL)reset selection:(Selection)selection;
 - (void)apply:(pk::Snapshot)table action:(NSString *)action select:(Selection)selection;
+- (void)apply:(pk::Snapshot)table action:(NSString *)action select:(Selection)selection appendColumns:(BOOL)append;
 - (void)mutate:(NSString *)action select:(Selection)selection change:(std::function<void(pk::Table&)>)fn;
 - (void)asyncChange:(NSString *)action
              select:(Selection)selection
@@ -81,8 +90,30 @@ struct Revision {
 - (void)focusGrid;
 - (void)commitControls;
 - (void)finishValue;
+- (void)publishRows;
+- (void)publishWhenIdle;
 @end
 
+@interface PKEditor (StudioActions)
+- (void)openStudio:(id)sender;
+- (void)openCharts:(id)sender;
+- (void)openRecipes:(id)sender;
+- (void)openDataTool:(id)sender;
+- (void)launchStudio:(NSString *)tool;
+- (void)studioClosed;
+@end
+@interface PKEditor (QuickFilter) <NSPopoverDelegate>
+- (void)quickFilter:(pk::Id)column anchor:(NSRect)box;
+- (void)filterCurrentColumn:(id)sender;
+- (void)clearFilters:(id)sender;
+- (void)filterWith:(pk::studio::Condition)condition;
+- (void)showFilteredRows:(std::shared_ptr<const pk::Results>)rows;
+- (void)updateQuickState;
+- (void)reapplyFilters;
+- (void)filterAtRow:(pk::Id)physical column:(pk::Id)column;
+- (void)popoverDidClose:(NSNotification *)notification;
+- (void)toggleSort:(id)sender;
+@end
 @interface PKEditor (Values)
 - (void)inspectColumn:(id)sender;
 @end
@@ -92,7 +123,6 @@ struct Revision {
 - (void)openCellSheet:(id)sender;
 - (void)renameColumn:(id)sender;
 - (NSMenu *)menuForArea:(GridArea)area;
-- (void)showSort:(id)sender;
 - (void)showInsert:(id)sender;
 - (void)rowAbove:(id)sender;
 - (void)rowBelow:(id)sender;

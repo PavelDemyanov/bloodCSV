@@ -12,3 +12,6 @@ Scripts/native.sh bench
 cat .build/logs/tasks.txt
 Scripts/integration.sh series | tee .build/logs/interface.txt
 python3 Tests/medians.py .build/logs
+if [[ "${1:-}" == "--bulk" ]]; then
+    Scripts/integration.sh bulk-30 bulk-50 bulk-100 | tee .build/logs/bulk.txt
+fi

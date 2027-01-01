@@ -1,34 +1,34 @@
 .build/bloodCSV Tests.app
-UI 1 100 MB 1123421 rows | open 146.58ms | jump 6.44ms | edit 9.70ms | 80 random jumps p50 4.99ms p95 6.61ms | input+search+paint 60.06ms | RSS 297.58 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 159.27 MB
-UI 2 30 MB 337029 rows | open 58.46ms | jump 7.70ms | edit 7.70ms | 80 random jumps p50 4.47ms p95 5.83ms | input+search+paint 55.98ms | RSS 236.22 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 167.53 MB
-UI 3 50 MB 561714 rows | open 52.36ms | jump 10.80ms | edit 7.57ms | 80 random jumps p50 4.07ms p95 6.69ms | input+search+paint 65.41ms | RSS 256.46 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 167.77 MB
-UI 4 100 MB 1123421 rows | open 54.89ms | jump 5.34ms | edit 7.69ms | 80 random jumps p50 4.06ms p95 5.13ms | input+search+paint 63.40ms | RSS 306.87 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 168.10 MB
-UI 5 50 MB 561714 rows | open 52.06ms | jump 11.33ms | edit 8.95ms | 80 random jumps p50 4.27ms p95 6.55ms | input+search+paint 57.28ms | RSS 257.05 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 163.43 MB
-UI 6 100 MB 1123421 rows | open 55.65ms | jump 5.95ms | edit 8.19ms | 80 random jumps p50 4.35ms p95 5.58ms | input+search+paint 66.70ms | RSS 304.12 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 165.33 MB
-UI 7 30 MB 337029 rows | open 42.89ms | jump 5.72ms | edit 7.86ms | 80 random jumps p50 4.23ms p95 5.72ms | input+search+paint 64.36ms | RSS 234.01 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 165.28 MB
-UI 8 100 MB 1123421 rows | open 58.40ms | jump 9.35ms | edit 7.53ms | 80 random jumps p50 4.25ms p95 5.79ms | input+search+paint 66.33ms | RSS 304.22 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 165.45 MB
-UI 9 30 MB 337029 rows | open 53.38ms | jump 8.36ms | edit 7.60ms | 80 random jumps p50 4.28ms p95 5.91ms | input+search+paint 63.57ms | RSS 234.41 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 165.63 MB
-UI 10 50 MB 561714 rows | open 51.94ms | jump 8.88ms | edit 7.71ms | 80 random jumps p50 4.20ms p95 5.80ms | input+search+paint 56.45ms | RSS 256.36 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 167.59 MB
-UI 11 30 MB 337029 rows | open 53.42ms | jump 8.15ms | edit 7.60ms | 80 random jumps p50 4.15ms p95 5.53ms | input+search+paint 64.14ms | RSS 236.50 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 167.76 MB
-UI 12 100 MB 1123421 rows | open 58.39ms | jump 9.34ms | edit 7.67ms | 80 random jumps p50 4.18ms p95 5.72ms | input+search+paint 65.04ms | RSS 306.74 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 167.94 MB
-UI 13 50 MB 561714 rows | open 53.52ms | jump 9.54ms | edit 7.73ms | 80 random jumps p50 4.33ms p95 5.63ms | input+search+paint 64.25ms | RSS 256.82 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 168.08 MB
-UI 14 100 MB 1123421 rows | open 56.59ms | jump 11.26ms | edit 8.12ms | 80 random jumps p50 4.18ms p95 5.66ms | input+search+paint 66.08ms | RSS 306.79 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 168.02 MB
-UI 15 50 MB 561714 rows | open 49.05ms | jump 8.59ms | edit 7.81ms | 80 random jumps p50 4.21ms p95 5.39ms | input+search+paint 56.62ms | RSS 256.92 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 168.20 MB
-UI 16 30 MB 337029 rows | open 51.30ms | jump 8.27ms | edit 9.10ms | 80 random jumps p50 4.14ms p95 5.58ms | input+search+paint 55.56ms | RSS 237.08 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 168.30 MB
+UI 1 100 MB 1123421 rows | open 180.24ms | jump 12.22ms | edit 10.65ms | 80 random jumps p50 10.30ms p95 11.57ms | input+search+paint 73.65ms | RSS 300.60 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 161.78 MB
+UI 2 30 MB 337029 rows | open 64.74ms | jump 17.43ms | edit 8.13ms | 80 random jumps p50 9.79ms p95 10.52ms | input+search+paint 63.21ms | RSS 209.09 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 173.88 MB
+UI 3 50 MB 561714 rows | open 64.25ms | jump 18.09ms | edit 7.80ms | 80 random jumps p50 9.89ms p95 10.58ms | input+search+paint 64.78ms | RSS 229.75 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 169.79 MB
+UI 4 100 MB 1123421 rows | open 70.89ms | jump 15.58ms | edit 7.88ms | 80 random jumps p50 9.88ms p95 10.95ms | input+search+paint 69.00ms | RSS 276.84 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 171.56 MB
+UI 5 50 MB 561714 rows | open 64.84ms | jump 18.22ms | edit 8.27ms | 80 random jumps p50 9.91ms p95 10.87ms | input+search+paint 67.78ms | RSS 227.12 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 171.87 MB
+UI 6 100 MB 1123421 rows | open 67.24ms | jump 17.15ms | edit 8.18ms | 80 random jumps p50 10.44ms p95 11.76ms | input+search+paint 65.72ms | RSS 277.43 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 172.15 MB
+UI 7 30 MB 337029 rows | open 64.65ms | jump 18.17ms | edit 7.92ms | 80 random jumps p50 9.80ms p95 10.61ms | input+search+paint 65.44ms | RSS 207.54 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 172.28 MB
+UI 8 100 MB 1123421 rows | open 71.30ms | jump 18.46ms | edit 8.03ms | 80 random jumps p50 10.17ms p95 11.12ms | input+search+paint 65.58ms | RSS 277.84 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 172.52 MB
+UI 9 30 MB 337029 rows | open 64.32ms | jump 21.03ms | edit 7.99ms | 80 random jumps p50 9.82ms p95 11.43ms | input+search+paint 60.24ms | RSS 207.88 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 172.59 MB
+UI 10 50 MB 561714 rows | open 62.33ms | jump 21.54ms | edit 8.16ms | 80 random jumps p50 9.92ms p95 10.99ms | input+search+paint 63.09ms | RSS 227.98 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 172.70 MB
+UI 11 30 MB 337029 rows | open 67.10ms | jump 12.80ms | edit 7.99ms | 80 random jumps p50 9.93ms p95 11.11ms | input+search+paint 62.15ms | RSS 208.04 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 172.75 MB
+UI 12 100 MB 1123421 rows | open 73.48ms | jump 19.59ms | edit 8.03ms | 80 random jumps p50 10.02ms p95 11.36ms | input+search+paint 67.22ms | RSS 278.12 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 172.80 MB
+UI 13 50 MB 561714 rows | open 61.96ms | jump 17.86ms | edit 8.04ms | 80 random jumps p50 10.01ms p95 10.93ms | input+search+paint 61.63ms | RSS 228.15 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 172.87 MB
+UI 14 100 MB 1123421 rows | open 69.15ms | jump 18.80ms | edit 7.92ms | 80 random jumps p50 9.87ms p95 10.76ms | input+search+paint 73.21ms | RSS 278.20 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 172.88 MB
+UI 15 50 MB 561714 rows | open 66.69ms | jump 19.21ms | edit 8.24ms | 80 random jumps p50 10.03ms p95 10.63ms | input+search+paint 68.35ms | RSS 228.23 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 172.95 MB
+UI 16 30 MB 337029 rows | open 62.40ms | jump 17.58ms | edit 8.08ms | 80 random jumps p50 9.98ms p95 10.72ms | input+search+paint 62.07ms | RSS 208.29 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 173.00 MB
 PASS 161 UI checks

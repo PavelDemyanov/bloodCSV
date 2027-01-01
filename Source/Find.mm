@@ -10,26 +10,25 @@ using namespace pk;
     [_scope removeAllItems];
     [_scope addItemWithTitle:@"Все столбцы"];
     _scope.lastItem.tag = -1;
-    Reader rd(*_table);
-    if (_header)
-        rd.select(0);
-    for (Id c = 0; c < std::min<Id>(_table->width(), 250); ++c) {
+    Id n = _table->width();
+    BOOL compact = n > 8;
+    if (compact) {
+        [_scope addItemWithTitle:@"Текущий столбец"];
+        _scope.lastItem.tag = -2;
+    }
+    Id start = compact ? (old >= 0 && old < n ? Id(old) : n) : 0;
+    for (Id c = start; c < n; ++c) {
         NSString *label = NSStr(columnName(c));
         if (_header) {
-            auto v = rd.value(c);
+            Reader rd(*_table);
+            auto v = rd.one(0, c).value_or(View{});
             if (!v.empty())
-                label = [NSString stringWithFormat:@"%@   %@", label, DisplayValue(NSStr(preview(v, 200)))];
+                label = [NSString stringWithFormat:@"%@   %@", label, DisplayValue(NSStr(preview(v, 100)))];
         }
         [_scope addItemWithTitle:label];
         _scope.lastItem.tag = c;
-    }
-    if (_table->width() > 250) {
-        [_scope addItemWithTitle:@"Текущий столбец"];
-        _scope.lastItem.tag = -2;
-        if (old >= 250) {
-            [_scope addItemWithTitle:NSStr(columnName(Id(old)))];
-            _scope.lastItem.tag = old;
-        }
+        if (compact)
+            break;
     }
     if (![_scope selectItemWithTag:old])
         [_scope selectItemAtIndex:0];
@@ -56,6 +55,7 @@ using namespace pk;
         [_scope addItemWithTitle:NSStr(columnName(c))];
         _scope.lastItem.tag = c;
         [_scope selectItemWithTag:c];
+        [self scopeOptions];
     }
 }
 - (void)findInColumn:(id)sender {
@@ -138,7 +138,7 @@ using namespace pk;
         _pendingFind->store(true);
     _pendingFind.reset();
     _results.reset();
-    _waitingFind = NO;
+    _waitingFind = _pendingRows = NO;
     _isFind = _replaceMode = NO;
     _replaceToggle.selected = NO;
     _filter.selected = NO;
@@ -149,7 +149,7 @@ using namespace pk;
     _whole.selected = NO;
     _matchCase.selected = NO;
     _newText.placeholderString = @"Новый текст";
-    [_grid setResults:nullptr filter:NO];
+    [_grid setResults:nullptr filter:NO within:_quickRows];
     [_scope selectItemAtIndex:0];
     [self arrange:_root.bounds.size];
     [self focusGrid];
@@ -175,7 +175,7 @@ using namespace pk;
     }
     [self commitControls];
     _filter.selected = !_filter.selected;
-    [_grid setResults:_results filter:_filter.selected && _results != nullptr];
+    [_grid setResults:_results filter:_filter.selected within:_quickRows];
     [self refreshStatus];
     [self updateFindButtons];
 }
@@ -188,9 +188,7 @@ using namespace pk;
     _found.toolTip = nil;
     if (!_isFind || !_table || !_search.stringValue.length) {
         _results.reset();
-        [_grid setResults:nullptr filter:NO];
-        [self updateFindButtons];
-        [self refreshStatus];
+        [self publishRows];
         return;
     }
     Query query{UTF(_search.stringValue),
@@ -200,6 +198,7 @@ using namespace pk;
                 _scope.selectedTag < 0 ? none : Id(_scope.selectedTag),
                 _header ? 1u : 0u};
     Snapshot snapshot = _table;
+    auto visible = _quickRows;
     auto token = std::make_shared<std::atomic_bool>(false);
     _pendingFind = token;
     _waitingFind = YES;
@@ -212,7 +211,8 @@ using namespace pk;
             try {
                 if (token->load())
                     return;
-                auto result = std::make_shared<const Results>(search(*snapshot, query, token));
+                auto result =
+                    std::make_shared<Results>(search(*snapshot, query, token, visible ? &visible->rows : nullptr));
                 Main(^{
                     PKEditor *s = weak;
                     if (!s || s->_closing || token->load() || version != s->_searchVersion ||
@@ -221,8 +221,9 @@ using namespace pk;
                     s->_results = result;
                     s->_pendingFind.reset();
                     s->_waitingFind = NO;
-                    [s.grid setResults:result filter:s->_filter.selected];
-                    if (jump && !result->cells.empty()) {
+                    BOOL allowJump = jump && !s.grid.editing && !s->_editingBar && s->_search.currentEditor;
+                    [s publishRows];
+                    if (allowJump && !result->cells.empty()) {
                         auto hit = result->cells.front();
                         [s.grid selectPhysical:rowOf(hit) column:colOf(hit)];
                     }
@@ -239,7 +240,7 @@ using namespace pk;
                     s->_results.reset();
                     s->_pendingFind.reset();
                     s->_waitingFind = NO;
-                    [s.grid setResults:nullptr filter:NO];
+                    [s publishRows];
                     s->_found.toolTip = msg;
                     [s updateFindButtons];
                     [s refreshStatus];

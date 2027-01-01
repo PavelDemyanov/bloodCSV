@@ -1,0 +1,55 @@
+namespace bloodcsv
+
+// Exact significand, decimal places (bits 52–55), comma (56), sign (57).
+// Leave exponents and long numbers to the verified decimal fallback.
+@export("pk_decimal")
+@overflow(wrap)
+pub fn decimal_parts(data: [u8]) -> u64 {
+    if data.len == 0 || data.len > 17 { return std.u64.MAX }
+    let at = 0u64
+    let flags = 0u64
+    if data[0] == 45 || data[0] == 43 {
+        at += 1
+        if data[0] == 45 { flags = 1u64 << 57 }
+    }
+    let value = 0u64
+    let count = 0u64
+    let point = std.u64.MAX
+    while at < data.len {
+        let c = data[at]
+        if c >= 48 && c < 58 {
+            value = value * 10 + (c - 48).to_u64()
+            count += 1
+        } else if (c == 44 || c == 46) && point == std.u64.MAX {
+            point = count
+            if c == 44 { flags |= 1u64 << 56 }
+        } else {
+            return std.u64.MAX
+        }
+        at += 1
+    }
+    if count == 0 || count > 15 { return std.u64.MAX }
+    if point != std.u64.MAX { flags |= (count - point) << 52 }
+    value | flags
+}
+
+// ASCII whitespace-only cells are frequent in imported reports.
+// Return 0 for blank, 1 for a visible ASCII byte, 2 for Unicode inspection.
+@export("pk_space_class")
+@overflow(wrap)
+pub fn space_class(data: [u8]) -> u8 {
+    let i = 0u64
+    while i + 64 <= data.len {
+        let block = std.simd.u8x64.load(data, i)
+        if ((block > 32) & (block < 127)).bitmask() != 0 { return 1 }
+        if (block > 126).bitmask() != 0 { return 2 }
+        i += 64
+    }
+    while i < data.len {
+        let c = data[i]
+        if c > 126 { return 2 }
+        if c > 32 { return 1 }
+        i += 1
+    }
+    0
+}

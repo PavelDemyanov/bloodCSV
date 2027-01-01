@@ -1,41 +1,42 @@
-.build/bloodCSV Tests.app
-100 MB | 240 incremental scroll steps of 19 points starting at data row 570001 | p50 3.14ms | p95 8.56ms | maximum 11.73ms
+100 MB | 240 incremental scroll steps of 19 points starting at data row 570001 | p50 3.20ms | p95 8.80ms | maximum 10.88ms
 PASS 247 UI checks
-PASS 78 UI checks
-UI 100 MB | initial open 133.94ms | inline edit with commit 17.66ms | write new 40.68ms | save modified 54.22ms
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 262.59 MB
-UI reopen 100 MB in 77.82 ms | field H1123421 and first/penultimate IDs verified
-PASS 20 UI checks
+UI 100 MB | initial open 146.96ms | inline edit with commit 29.17ms | write new 58.88ms | save modified 86.08ms
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 258.82 MB
+UI reopen 100 MB in 70.53 ms | field H1123421 and first/penultimate IDs verified
+PASS 19 UI checks
 Verified 1123421 records and header, 99999668 unchanged bytes and edited multiline field H1123421
-cp1251.csv 1466053x8 | open 161.29ms | last 5.85ms | y43981590.0 gap0.0 | len12 | RSS 445.32MB
-utf-16.csv 733030x8 | open 60.64ms | last 12.05ms | y21990900.0 gap0.0 | len7 | RSS 447.86MB
-wide.csv 10000x2000 | open 82.61ms | last 7.26ms | y300000.0 gap0.0 | len4 | RSS 550.14MB
-single.csv 99x2 | open 81.24ms | last 30.14ms | y2970.0 gap0.0 | len5 | RSS 549.91MB
-dense.csv 5000000x10 | open 61.98ms | last 6.73ms | y150000000.0 gap0.0 | len1 | RSS 551.04MB
-short.csv 25000000x2 | open 147.44ms | last 3.12ms | y750000000.0 gap0.0 | len1 | RSS 951.70MB
-PASS 23 UI checks
-repeat 1 134.76ms 277.36 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 139.67 MB
-repeat 2 56.91ms 279.04 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 141.05 MB
-repeat 3 68.43ms 279.40 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 141.34 MB
-repeat 4 65.26ms 279.59 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 141.54 MB
-repeat 5 72.61ms 279.77 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 141.75 MB
-repeat 6 59.87ms 279.99 MB
+30 337029 data records + header
+50 561714 data records + header
+100 1123421 data records + header
+cp1251.csv 1466053x8 | open 182.46ms | last 13.23ms | y43981590.0 gap0.0 | len12 | RSS 441.79MB
+utf-16.csv 733030x8 | open 72.96ms | last 16.01ms | y21990900.0 gap0.0 | len7 | RSS 448.18MB
+wide.csv 10000x2000 | open 91.81ms | last 17.66ms | y300000.0 gap0.0 | len4 | RSS 551.27MB
+single.csv 99x2 | open 83.69ms | last 35.83ms | y2970.0 gap0.0 | len5 | RSS 550.04MB
+dense.csv 5000000x10 | open 70.23ms | last 16.91ms | y150000000.0 gap0.0 | len1 | RSS 552.98MB
+short.csv 25000000x2 | open 148.01ms | last 12.94ms | y750000000.0 gap0.0 | len1 | RSS 954.01MB
+PASS 29 UI checks
+repeat 1 191.27ms 272.91 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 135.27 MB
+repeat 2 71.26ms 277.12 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 139.05 MB
+repeat 3 74.11ms 277.84 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 139.77 MB
+repeat 4 70.90ms 278.35 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 140.33 MB
+repeat 5 78.85ms 278.84 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 140.77 MB
+repeat 6 78.49ms 279.25 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 141.21 MB
+repeat 7 78.36ms 279.64 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 141.61 MB
+repeat 8 79.78ms 279.99 MB
 After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 141.93 MB
-repeat 7 72.23ms 280.18 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 142.13 MB
-repeat 8 67.40ms 280.63 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 142.61 MB
-repeat 9 66.89ms 280.94 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 142.88 MB
-repeat 10 68.39ms 281.10 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 143.05 MB
-repeat 11 68.89ms 281.23 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 143.18 MB
-repeat 12 68.62ms 281.40 MB
-After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 143.34 MB
+repeat 9 78.99ms 280.35 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 142.28 MB
+repeat 10 75.10ms 280.44 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 142.38 MB
+repeat 11 78.70ms 280.58 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 142.51 MB
+repeat 12 76.33ms 280.72 MB
+After close | docs 0 | old refs 0 | controller 0 | window 0 | RSS 142.69 MB
 PASS 13 UI checks

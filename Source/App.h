@@ -6,6 +6,7 @@
 @property (nonatomic, strong) NSWindow *welcome;
 @property (nonatomic, strong) NSMenu *recent;
 - (void)openDemo:(id)sender;
+- (void)openLog:(id)sender;
 - (void)newDocument:(id)sender;
 - (void)openDocument:(id)sender;
 - (void)startScreen:(id)sender;

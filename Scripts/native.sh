@@ -11,7 +11,7 @@ pids=()
 for file in Source/*.cpp; do
     obj=".build/$(basename "$file").o"
     objects+=("$obj")
-    if [[ ! -e "$obj" || "$file" -nt "$obj" || .build/bloodCSVCore.h -nt "$obj" || Source/Table.hpp -nt "$obj" || Source/Codec.hpp -nt "$obj" || Scripts/native.sh -nt "$obj" ]]; then
+    if [[ ! -e "$obj" || "$file" -nt "$obj" || .build/bloodCSVCore.h -nt "$obj" || -n "$(find Source -name '*.hpp' -newer "$obj" -print -quit)" || Scripts/native.sh -nt "$obj" ]]; then
         xcrun clang++ "${flags[@]}" -c "$file" -o "$obj" &
         pids+=("$!")
     fi
@@ -21,6 +21,8 @@ if [[ ${#pids[@]} -gt 0 ]]; then
 fi
 if [[ "${1:-}" == tests ]]; then
     xcrun clang++ "${flags[@]}" Tests/Spec.cpp "${objects[@]}" .build/libbloodCSV.a -licucore -liconv -o .build/spec
+elif [[ "${1:-}" == studio ]]; then
+    xcrun clang++ "${flags[@]}" Tests/StudioSpec.cpp "${objects[@]}" .build/libbloodCSV.a -licucore -liconv -o .build/studio
 elif [[ "${1:-}" == oracle ]]; then
     xcrun clang++ "${flags[@]}" Tests/Oracle.cpp "${objects[@]}" .build/libbloodCSV.a -licucore -liconv -o .build/oracle
 elif [[ "${1:-}" == bench ]]; then

@@ -9,13 +9,39 @@ using namespace pk;
 - (void)endDrag;
 - (void)context:(NSEvent *)event part:(GridArea)part;
 - (void)cursors;
+- (void)hoverHeader:(NSEvent *)event;
 - (NSString *)voiceValue;
 @end
 @interface PKPart : PKFlipped
 @property (nonatomic, weak) PKGrid *grid;
 @property (nonatomic) GridArea part;
 @end
-@implementation PKPart
+@implementation PKPart {
+    NSTrackingArea *_tracking;
+}
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (_part != GridArea::Columns)
+        return;
+    if (_tracking)
+        [self removeTrackingArea:_tracking];
+    auto options = NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingInVisibleRect |
+                   NSTrackingActiveInKeyWindow;
+    _tracking = [[NSTrackingArea alloc] initWithRect:NSZeroRect options:options owner:self userInfo:nil];
+    [self addTrackingArea:_tracking];
+}
+- (void)mouseExited:(NSEvent *)event {
+    if (_part == GridArea::Columns)
+        [_grid hoverHeader:nil];
+}
+- (void)mouseMoved:(NSEvent *)event {
+    if (_part == GridArea::Columns)
+        [_grid hoverHeader:event];
+}
+- (void)mouseEntered:(NSEvent *)event {
+    if (_part == GridArea::Columns)
+        [_grid hoverHeader:event];
+}
 - (BOOL)isOpaque {
     return YES;
 }
@@ -79,14 +105,15 @@ using namespace pk;
 @implementation PKGrid {
     PKPart *_cells, *_left, *_top, *_corner;
     Snapshot _table;
-    std::shared_ptr<const Results> _results;
+    std::shared_ptr<const Results> _results, _visibleRows;
     std::vector<CGFloat> _widths, _x;
     std::vector<bool> _numeric;
     NSMutableDictionary<NSNumber *, NSString *> *_cache, *_headers;
     CGFloat _gutter, _head, _rowH;
     NSTextField *_editor;
+    NSString *_barDraft;
     Id _editingRow, _editingCol;
-    Id _resizing;
+    Id _resizing, _hoverArrow;
     CGFloat _initialX, _initialWidth;
     BOOL _dragging;
     BOOL _finishing;
@@ -100,7 +127,7 @@ using namespace pk;
 - (instancetype)initWithFrame:(NSRect)frame {
     if ((self = [super initWithFrame:frame])) {
         _zoom = 1;
-        _resizing = none;
+        _resizing = _hoverArrow = none;
         _cache = [NSMutableDictionary dictionary];
         _headers = [NSMutableDictionary dictionary];
         _scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
@@ -117,6 +144,8 @@ using namespace pk;
         _left = [self piece:GridArea::Rows];
         _top = [self piece:GridArea::Columns];
         _corner = [self piece:GridArea::Corner];
+        _top.toolTip = @"Стрелка — фильтр. С ⌥ — сразу по значению в текущей строке.\nЩелчок по названию выделит "
+                       @"столбец, двойной щелчок изменит заголовок.";
         _corner.toolTip = @"Выделить таблицу (⌘A)";
         _scroll.documentView = _cells;
         for (NSView *v in @[ _scroll, _left, _top, _corner ])
@@ -144,22 +173,22 @@ using namespace pk;
 - (Id)rowCount {
     if (!_table)
         return 0;
-    if (_filtered && _results)
-        return (Id)_results->rows.size();
+    if (_filtered && _visibleRows)
+        return (Id)_visibleRows->rows.size();
     return _table->height() - (_header ? 1 : 0);
 }
 - (Id)physical:(Id)r {
     if (r >= self.rowCount)
         return none;
-    if (_filtered && _results)
-        return _results->rows[r];
+    if (_filtered && _visibleRows)
+        return _visibleRows->rows[r];
     return r + (_header ? 1 : 0);
 }
 - (Id)display:(Id)r {
     if (!_table || r >= _table->height() || (_header && r == 0))
         return none;
-    if (_filtered && _results) {
-        auto& rows = _results->rows;
+    if (_filtered && _visibleRows) {
+        auto& rows = _visibleRows->rows;
         auto it = std::lower_bound(rows.begin(), rows.end(), r);
         if (it == rows.end() || *it != r)
             return none;
@@ -172,7 +201,9 @@ using namespace pk;
     Id oldWidth = _table ? _table->width() : 0;
     _table = std::move(table);
     _header = header && _table && _table->height() > 1;
+    _hoverArrow = none;
     _results.reset();
+    _visibleRows.reset();
     _filtered = NO;
     [_cache removeAllObjects];
     [_headers removeAllObjects];
@@ -206,23 +237,40 @@ using namespace pk;
     if (sortChanged)
         _top.needsDisplay = YES;
 }
+- (std::shared_ptr<const Results>)visibleRows {
+    return _visibleRows;
+}
+- (void)setFilterColumns:(NSIndexSet *)columns {
+    _filterColumns = [columns copy];
+    _top.needsDisplay = YES;
+}
 - (void)setResults:(std::shared_ptr<const Results>)results filter:(BOOL)filter {
+    [self setResults:results filter:filter within:nullptr];
+}
+- (void)setResults:(std::shared_ptr<const Results>)results
+            filter:(BOOL)filter
+            within:(std::shared_ptr<const Results>)scope {
+    auto visible = filter && results ? results : scope;
+    BOOL changed = visible != _visibleRows;
+    if (changed && _editor)
+        [self finishEditing:YES];
     Id prior = [self physical:_selection.row];
-    BOOL changed = _filtered != filter || (filter && results != _results);
     _results = std::move(results);
-    _filtered = filter && bool(_results);
+    _visibleRows = std::move(visible);
+    _filtered = bool(_visibleRows);
     if (changed) {
         [self updateDimensions];
         Id r = [self display:prior];
-        if (r == none && _filtered && prior != none && !_results->rows.empty()) {
-            auto it = std::lower_bound(_results->rows.begin(), _results->rows.end(), prior);
-            r = std::min<Id>(it - _results->rows.begin(), _results->rows.size() - 1);
+        if (r == none && _filtered && prior != none && !_visibleRows->rows.empty()) {
+            auto it = std::lower_bound(_visibleRows->rows.begin(), _visibleRows->rows.end(), prior);
+            r = std::min<Id>(it - _visibleRows->rows.begin(), _visibleRows->rows.size() - 1);
         }
         [self select:Selection::cell(r == none ? 0 : r, _selection.col) reveal:YES];
     } else
         [self refresh];
 }
 - (void)setZoom:(CGFloat)z {
+    [self finishEditing:YES];
     auto oldRow = _rowH ? floor(_scroll.contentView.bounds.origin.y / _rowH) : 0;
     auto oldX = _scroll.contentView.bounds.origin.x / _zoom;
     _zoom = std::clamp<CGFloat>(z, .7, 2);
@@ -255,7 +303,7 @@ using namespace pk;
                     ++nums[i];
             }
             CGFloat w = val.size() > 256 ? 266 : ceil([DisplayValue(NSStr(val)) sizeWithAttributes:attrs].width);
-            widths[i] = std::max(widths[i], w + ((r == 0 && _header) ? 62 : 29));
+            widths[i] = std::max(widths[i], w + ((r == 0 && _header) ? 69 : 29));
         }
     }
     for (Id i = 0; i < end - begin; i++) {
@@ -331,13 +379,32 @@ using namespace pk;
         return Id(it - _x.begin() - 1);
     return none;
 }
+- (void)hoverHeader:(NSEvent *)event {
+    Id next = none;
+    if (event && _table && !_locked && _resizing == none) {
+        CGFloat x = [_cells convertPoint:event.locationInWindow fromView:nil].x;
+        if (x >= 0 && x < _x.back()) {
+            Id c = [self columnAt:x];
+            CGFloat distance = _x[c + 1] - x;
+            if (distance > 4 && distance < 28 * _zoom)
+                next = c;
+        }
+    }
+    if (_hoverArrow != next) {
+        _hoverArrow = next;
+        _top.needsDisplay = YES;
+    }
+}
 - (void)cursors {
     if (!_table)
         return;
     CGFloat scrollX = _scroll.contentView.bounds.origin.x;
-    for (Id c = [self columnAt:scrollX]; c < _table->width() && _x[c] < scrollX + NSWidth(_top.bounds); ++c)
+    for (Id c = [self columnAt:scrollX]; c < _table->width() && _x[c] < scrollX + NSWidth(_top.bounds); ++c) {
+        [_top addCursorRect:NSMakeRect(_x[c + 1] - scrollX - 28 * _zoom, 0, 28 * _zoom - 4, _head)
+                     cursor:NSCursor.pointingHandCursor];
         [_top addCursorRect:NSMakeRect(_x[c + 1] - scrollX - 4, 0, 8, _head)
                      cursor:NSCursor.resizeLeftRightCursor];
+    }
 }
 - (NSRect)boundsOf:(Id)r column:(Id)c {
     if (c >= _widths.size())
@@ -396,14 +463,25 @@ using namespace pk;
                 CGFloat l = std::max<CGFloat>(25, 11 + letter.length * 8) * _zoom;
                 DrawText(letter, NSMakeRect(NSMinX(b) + 9 * _zoom, 0, l - 3, _head), small,
                          sel ? Accent() : Quiet());
-                DrawText(title, NSMakeRect(NSMinX(b) + l + 6 * _zoom, 0, NSWidth(b) - l - 27 * _zoom, _head),
+                DrawText(title, NSMakeRect(NSMinX(b) + l + 6 * _zoom, 0, NSWidth(b) - l - 34 * _zoom, _head),
                          strong, sel ? Accent() : Ink());
             } else
                 DrawText(letter, b, strong, sel ? Accent() : Quiet(), NSTextAlignmentCenter);
-            if (sorted || _header)
-                DrawSymbol(sorted ? (_table->ascending ? @"arrow.up" : @"arrow.down") : @"chevron.down",
-                           NSMakeRect(NSMaxX(b) - 21 * _zoom, 0, 17 * _zoom, _head),
-                           sorted ? Accent() : [Quiet() colorWithAlphaComponent:.72], (sorted ? 11 : 8) * _zoom);
+            BOOL filtering = [_filterColumns containsIndex:c];
+            NSRect arrow =
+                NSMakeRect(NSMaxX(b) - 25 * _zoom, floor((_head - 19 * _zoom) / 2), 20 * _zoom, 19 * _zoom);
+            bool hovered = c == _hoverArrow;
+            if (filtering || sorted || hovered)
+                FillRound(arrow, 5 * _zoom,
+                          filtering ? Accent() : [Accent() colorWithAlphaComponent:hovered ? .25 : .15]);
+            DrawSymbol(filtering ? @"line.3.horizontal.decrease"
+                       : sorted  ? (_table->ascending ? @"arrow.up" : @"arrow.down")
+                                 : @"chevron.down",
+                       arrow,
+                       filtering                    ? Tone(0xffffff, 0x102138)
+                       : (sorted || sel || hovered) ? Accent()
+                                                    : Quiet(),
+                       (sorted || filtering ? 11 : 9) * _zoom);
             [edge setFill];
             NSRectFill(NSMakeRect(NSMaxX(b) - 1, 0, 1, _head));
         }
@@ -456,8 +534,15 @@ using namespace pk;
                 [(marked ? hit : selected) setFill];
                 NSRectFill(cell);
             }
+            // AppKit places a transparent shared field editor over the cell.
+            // While editing, that view is the sole owner of its glyphs.
+            if (_editor && physical == _editingRow && c == _editingCol) {
+                [Paper() setFill];
+                NSRectFill(NSInsetRect(cell, 1, 1));
+                continue;
+            }
             NSNumber *key = @(addr(physical, c));
-            NSString *value = _cache[key];
+            NSString *value = _barDraft && r == _selection.row && c == _selection.col ? _barDraft : _cache[key];
             if (!value) {
                 if (!loaded) {
                     rd.select(physical);
@@ -590,8 +675,14 @@ using namespace pk;
             [NSCursor.resizeLeftRightCursor push];
             return;
         }
-        if (_x[c + 1] - pos.x < 23 * _zoom) {
-            [self context:e part:part];
+        if (_x[c + 1] - pos.x < 28 * _zoom) {
+            if (e.modifierFlags & NSEventModifierFlagOption) {
+                [_delegate filterAtRow:[self physical:_selection.row] column:c];
+                return;
+            }
+            NSRect anchor =
+                NSMakeRect(_x[c + 1] - _scroll.contentView.bounds.origin.x - 26 * _zoom, 0, 22 * _zoom, _head);
+            [_delegate quickFilter:c anchor:[_top convertRect:anchor toView:self]];
             return;
         }
         s.row = 0;
@@ -668,6 +759,17 @@ using namespace pk;
     if (menu)
         [NSMenu popUpContextMenu:menu withEvent:e forView:self];
 }
+- (void)mirrorDraft:(NSString *)draft {
+    if (!_barDraft && !draft)
+        return;
+    if (draft.length > 2048) {
+        NSRange prefix = [draft rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, 2048)];
+        draft = [[draft substringWithRange:prefix] stringByAppendingString:@"…"];
+    }
+    _barDraft = draft ? [DisplayValue(draft) copy] : nil;
+    if (self.rowCount)
+        [_cells setNeedsDisplayInRect:[self boundsOf:_selection.row column:_selection.col]];
+}
 - (void)edit:(NSString *)seed {
     if (_locked || _editor || !_table || !self.rowCount)
         return;
@@ -690,13 +792,24 @@ using namespace pk;
     field.backgroundColor = Paper();
     field.textColor = Ink();
     field.focusRingType = NSFocusRingTypeNone;
-    field.frame = NSMakeRect(NSMinX(cell) + 5, NSMinY(cell) + floor((_rowH - 19 * _zoom) / 2), NSWidth(cell) - 10,
-                             ceil(20 * _zoom));
+    field.font = _numeric[_editingCol] ? Digits(13 * _zoom) : Font(13 * _zoom);
+    field.alignment = _numeric[_editingCol] ? NSTextAlignmentRight : NSTextAlignmentLeft;
+    field.accessibilityLabel = [NSString
+        stringWithFormat:@"Ячейка %@%u", NSStr(columnName(_editingCol)), _editingRow + (_header ? 0 : 1)];
+    CGFloat inset = MAX(3, round(10 * _zoom) - 2);
+    CGFloat height = MIN(_rowH - 4, ceil(field.intrinsicContentSize.height));
+    field.frame = NSMakeRect(NSMinX(cell) + inset, NSMinY(cell) + floor((_rowH - height) / 2),
+                             MAX(8, NSWidth(cell) - 2 * inset), height);
     field.stringValue = value;
     field.delegate = self;
     [_cells addSubview:field];
     _editor = field;
-    [self.window makeFirstResponder:field];
+    [_cells setNeedsDisplayInRect:cell];
+    if (![self.window makeFirstResponder:field]) {
+        [self finishEditing:NO];
+        return;
+    }
+    [_delegate showDraft:value];
     NSTextView *ed = (NSTextView *)field.currentEditor;
     ed.automaticQuoteSubstitutionEnabled = NO;
     ed.automaticDashSubstitutionEnabled = NO;
@@ -710,15 +823,22 @@ using namespace pk;
         return;
     _finishing = YES;
     auto field = _editor;
-    NSString *s = field.currentEditor ? field.currentEditor.string : field.stringValue;
+    NSString *s = [field.currentEditor ? field.currentEditor.string : field.stringValue copy];
+    NSRect oldFrame = field.frame;
     Id row = _editingRow, col = _editingCol;
     _editor = nil;
     field.delegate = nil;
     [field abortEditing];
     [field removeFromSuperview];
+    [_cells setNeedsDisplayInRect:NSInsetRect(oldFrame, -14 * _zoom, -10 * _zoom)];
     if (commit)
         [_delegate editValue:s row:row col:col];
     _finishing = NO;
+    [_delegate showDraft:nil];
+}
+- (void)controlTextDidChange:(NSNotification *)n {
+    if (n.object == _editor)
+        [_delegate showDraft:_editor.currentEditor.string ?: _editor.stringValue];
 }
 - (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)action {
     BOOL cancel = action == @selector(cancelOperation:);
@@ -754,6 +874,13 @@ using namespace pk;
         dr = -jump;
         break;
     case kVK_DownArrow:
+        if ((mods & NSEventModifierFlagOption) && !cmd) {
+            [self reveal:_selection.row column:_selection.col];
+            NSRect anchor = NSMakeRect(_x[_selection.col + 1] - _scroll.contentView.bounds.origin.x - 26 * _zoom,
+                                       0, 22 * _zoom, _head);
+            [_delegate quickFilter:_selection.col anchor:[_top convertRect:anchor toView:self]];
+            return;
+        }
         dr = jump;
         break;
     case kVK_LeftArrow:
@@ -795,6 +922,8 @@ using namespace pk;
     case kVK_Escape:
         if ([_delegate hasFindBar])
             [_delegate closeFind:nil];
+        else if (_filtered)
+            [_delegate clearFilters:nil];
         else
             [self select:Selection::cell(_selection.row, _selection.col) reveal:YES];
         return;

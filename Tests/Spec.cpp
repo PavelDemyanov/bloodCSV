@@ -283,6 +283,34 @@ void values() {
     t.put(1, 1, string(70000, 'z'));
     REQUIRE(distribution(t, 1, 1).omitted == 1);
 }
+void leadingData() {
+    const string sign = "\xef\xbb\xbf";
+    Table t(parse("first,more\n" + sign + "text,42\n"));
+    t.removeRows(0);
+    REQUIRE(Table(parse(serialize(t))).cell(0, 0) == sign + "text");
+    t.output.quote = 0;
+    mustFail([&] { serialize(t); });
+    t.output.bom = true;
+    REQUIRE(Table(parse(serialize(t))).cell(0, 0) == sign + "text");
+    t.output.bom = false;
+    t.output.quote = '"';
+    t.put(0, 0, "sep=");
+    t.put(0, 1, "");
+    auto rebound = Table(parse(serialize(t), {Encoding::UTF8, ',', '"'}));
+    REQUIRE(!rebound.output.directive && rebound.cell(0, 0) == "sep=" && rebound.width() == 2);
+    string data;
+    for (int i = 0; i < 12001; ++i)
+        data += "x\"y\n";
+    Table unquoted(parse(data, {Encoding::UTF8, '"', 0}));
+    auto all = search(unquoted, Query{"x"});
+    REQUIRE(all.cells.size() == 12001);
+    auto changed = replace(unquoted, all, sign + "1");
+    REQUIRE(changed.height() == 12001 && changed.width() == 2 && changed.cell(0, 0) == sign + "1");
+    REQUIRE(changed.cell(12000, 0) == sign + "1" && changed.cell(0, 1) == "y");
+    changed.output.quote = 39;
+    Table saved(parse(serialize(changed), {Encoding::UTF8, '"', 39}));
+    REQUIRE(saved.cell(0, 0) == sign + "1" && saved.cell(0, 1) == "y");
+}
 void many() {
     string s = "id;name;note\n";
     for (int i = 0; i < 100000; ++i)
@@ -312,6 +340,7 @@ void many() {
 int main() {
     try {
         formats();
+        leadingData();
         std::cout << "formats OK\n";
         axes();
         std::cout << "axes OK\n";

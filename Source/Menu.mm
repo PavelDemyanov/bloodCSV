@@ -33,6 +33,7 @@ static void divider(NSMenu *menu) {
     self.recent = section(file, @"Открыть недавние");
     self.recent.delegate = self;
     [file addItem:Item(@"Открыть пример", @selector(openDemo:), @"", self)];
+    [file addItem:Item(@"Открыть пример журнала", @selector(openLog:), @"", self)];
     divider(file);
     [file addItem:Item(@"Закрыть окно", @selector(performClose:), @"w")];
     [file addItem:Item(@"Сохранить", @selector(saveFile:), @"s")];
@@ -79,11 +80,36 @@ static void divider(NSMenu *menu) {
     divider(grid);
     [grid addItem:Item(@"Сортировать по возрастанию", @selector(sortAscending:))];
     [grid addItem:Item(@"Сортировать по убыванию", @selector(sortDescending:))];
+    auto data = section(root, @"Данные");
+    [data addItem:Item(@"Массовая правка…", @selector(openStudio:), @"m", nil, shift)];
+    auto tool = [&](NSString *title, NSString *op) {
+        auto item = Item(title, @selector(openDataTool:));
+        item.representedObject = op;
+        [data addItem:item];
+    };
+    tool(@"Фильтр по условиям…", @"filter");
+    tool(@"Заменить по словарю…", @"dict");
+    tool(@"Преобразовать по примеру…", @"example");
+    tool(@"Вычисляемый столбец…", @"formula");
+    tool(@"Найти дубликаты…", @"dedup");
+    tool(@"Проверить данные…", @"validate");
+    divider(data);
+    tool(@"Сравнить таблицы…", @"compare");
+    tool(@"Объединить файлы…", @"merge");
+    tool(@"Разделить файл…", @"splitFiles");
+    [data addItem:Item(@"Рецепты и обработка папки…", @selector(openRecipes:), @"b", nil, opt)];
+    divider(data);
+    [data addItem:Item(@"Графики…", @selector(openCharts:), @"g", nil, opt)];
+    tool(@"Карта маршрута…", @"map");
+    tool(@"Синхронизировать по времени…", @"sync");
+    tool(@"Помощник…", @"assistant");
     auto find = section(root, @"Поиск");
     [find addItem:Item(@"Найти…", @selector(findText:), @"f")];
     [find addItem:Item(@"Найти такое же значение", @selector(findSelection:), @"e")];
     [find addItem:Item(@"Значения столбца…", @selector(inspectColumn:), @"i", nil, opt)];
     [find addItem:Item(@"Искать в выбранном столбце…", @selector(findInColumn:))];
+    [find addItem:Item(@"Фильтр столбца…", @selector(filterCurrentColumn:))];
+    [find addItem:Item(@"Снять все фильтры", @selector(clearFilters:))];
     [find addItem:Item(@"Фильтр по значению ячейки", @selector(filterValue:), @"e", nil, shift)];
     [find addItem:Item(@"Найти и заменить…", @selector(findAndReplace:), @"f", nil, opt)];
     [find addItem:Item(@"Следующее совпадение", @selector(nextMatch:), @"g")];
@@ -113,6 +139,7 @@ static void divider(NSMenu *menu) {
     NSApp.helpMenu = help;
     [help addItem:Item(@"Управление и сочетания клавиш", @selector(showShortcuts:), @"/", self, shift)];
     [help addItem:Item(@"Открыть пример", @selector(openDemo:), @"", self)];
+    [help addItem:Item(@"Открыть пример журнала", @selector(openLog:), @"", self)];
     divider(help);
     [help addItem:Item(@"bloodCSV на GitHub", @selector(openProject:), @"", self)];
     NSApp.mainMenu = root;
@@ -132,19 +159,30 @@ static void divider(NSMenu *menu) {
 - (void)showShortcuts:(id)sender {
     auto alert = [NSAlert new];
     alert.messageText = @"bloodCSV";
-    alert.informativeText = @"Дважды нажмите ячейку, чтобы изменить текст. Потяните границу столбца для изменения "
-                            @"ширины или дважды нажмите её для автоподбора.";
+    alert.informativeText = @"Начните печатать, чтобы заменить значение. Двойной щелчок открывает ячейку для "
+                            @"правки. Стрелка в заголовке открывает фильтр.";
     NSArray *rows = @[
+        @[ @"Подтвердить ввод или отменить", @"↩   /   Esc" ],
+        @[ @"Следующая или предыдущая ячейка", @"Tab   /   ⇧Tab" ],
+        @[ @"Фильтр столбца", @"⌥↓" ],
+        @[ @"По значению в строке или снять фильтр", @"⌥ + щелчок по ∨" ],
+        @[ @"Массовая правка", @"⇧⌘M" ],
+        @[ @"Графики и рецепты", @"⌥⌘G   /   ⌥⌘B" ],
         @[ @"Открыть файл или создать таблицу", @"⌘O   /   ⌘N" ],
-        @[ @"Сохранить или сохранить как…", @"⌘S   /   ⇧⌘S" ], @[ @"Найти или заменить", @"⌘F   /   ⌥⌘F" ],
+        @[ @"Сохранить или сохранить как…", @"⌘S   /   ⇧⌘S" ],
+        @[ @"Найти или заменить", @"⌘F   /   ⌥⌘F" ],
         @[ @"Следующее или предыдущее совпадение", @"⌘G   /   ⇧⌘G" ],
         @[ @"Значения столбца и число повторений", @"⌥⌘I" ],
         @[ @"Найти значение или включить его фильтр", @"⌘E   /   ⇧⌘E" ],
-        @[ @"Показать только совпадения", @"⇧⌘F" ], @[ @"К адресу ячейки или номеру строки", @"⌘L" ],
-        @[ @"К первой или последней строке", @"⌘↑   /   ⌘↓" ], @[ @"Расширить выделение", @"⇧ + стрелки" ],
+        @[ @"Показать только совпадения", @"⇧⌘F" ],
+        @[ @"К адресу ячейки или номеру строки", @"⌘L" ],
+        @[ @"К первой или последней строке", @"⌘↑   /   ⌘↓" ],
+        @[ @"Расширить выделение", @"⇧ + стрелки" ],
         @[ @"Редактировать или открыть полный текст", @"↩   /   ⌥↩" ],
-        @[ @"Добавить строку снизу или столбец справа", @"⌘R   /   ⌘K" ], @[ @"Вставить текст как CSV", @"⇧⌘V" ],
-        @[ @"Заполнить выделение вниз", @"⌘D" ], @[ @"Отменить или повторить", @"⌘Z   /   ⇧⌘Z" ]
+        @[ @"Добавить строку снизу или столбец справа", @"⌘R   /   ⌘K" ],
+        @[ @"Вставить текст как CSV", @"⇧⌘V" ],
+        @[ @"Заполнить выделение вниз", @"⌘D" ],
+        @[ @"Отменить или повторить", @"⌘Z   /   ⇧⌘Z" ]
     ];
     auto box = [[PKFlipped alloc] initWithFrame:NSMakeRect(0, 0, 458, rows.count * 25 + 6)];
     for (NSUInteger i = 0; i < rows.count; i++) {
@@ -155,7 +193,13 @@ static void divider(NSMenu *menu) {
         [box addSubview:l];
         [box addSubview:r];
     }
-    alert.accessoryView = box;
+    auto scroll = [[NSScrollView alloc]
+        initWithFrame:NSMakeRect(0, 0, 476, MIN(401, NSHeight(NSScreen.mainScreen.visibleFrame) - 324))];
+    scroll.hasVerticalScroller = YES;
+    scroll.autohidesScrollers = YES;
+    scroll.drawsBackground = NO;
+    scroll.documentView = box;
+    alert.accessoryView = scroll;
     [alert addButtonWithTitle:@"Готово"];
     if (NSApp.keyWindow)
         [alert beginSheetModalForWindow:NSApp.keyWindow completionHandler:nil];

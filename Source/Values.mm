@@ -40,6 +40,7 @@ static NSString *decimalString(double d) {
 @interface PKValueBrowser : PKFlipped <NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate>
 - (instancetype)initWithValues:(std::shared_ptr<const Distribution>)values title:(NSString *)title;
 - (Id)chosenRow;
+- (NSArray<NSString *> *)chosenTexts;
 - (NSSearchField *)searchField;
 @end
 
@@ -49,7 +50,7 @@ static NSString *decimalString(double d) {
     NSTableView *_list;
     NSSearchField *_search;
     NSTextField *_notice, *_matchCount;
-    NSButton *_jump, *_apply;
+    NSButton *_jump, *_apply, *_merge;
     Cancel _scan;
 }
 - (instancetype)initWithValues:(std::shared_ptr<const Distribution>)values title:(NSString *)title {
@@ -68,16 +69,31 @@ static NSString *decimalString(double d) {
     auto caption = Label(summary, 12.5, NSFontWeightRegular, Quiet());
     caption.frame = NSMakeRect(22, 46, 550, 20);
     [self addSubview:caption];
-    NSString *statistics =
-        d.numbers
-            ? [NSString stringWithFormat:@"Чисел %@   ·   Мин. %@   ·   Макс. %@   ·   Среднее %@   ·   Сумма %@",
-                                         Count(d.numbers), decimalString(d.minimum), decimalString(d.maximum),
-                                         decimalString(d.sum / d.numbers), decimalString(d.sum)]
-            : @"Значения отсортированы по частоте во всём столбце.";
-    auto numbers = Label(statistics, 12, NSFontWeightRegular, Quiet());
-    numbers.frame = NSMakeRect(22, 66, 550, 20);
-    numbers.toolTip = statistics;
-    [self addSubview:numbers];
+    caption.toolTip = summary;
+    if (d.numbers) {
+        NSArray *details = @[
+            [NSString stringWithFormat:@"Чисел %@", Count(d.numbers)],
+            [NSString stringWithFormat:@"Мин. %@", decimalString(d.minimum)],
+            [NSString stringWithFormat:@"Макс. %@", decimalString(d.maximum)],
+            [NSString stringWithFormat:@"Среднее %@", decimalString(d.sum / d.numbers)],
+            [NSString stringWithFormat:@"Сумма %@", decimalString(d.sum)]
+        ];
+        NSString *all = [details componentsJoinedByString:@"   ·   "];
+        auto stats = Label(all, 12, NSFontWeightRegular, Quiet());
+        if ([all sizeWithAttributes:@{NSFontAttributeName : stats.font}].width > 550) {
+            stats.stringValue = [[details subarrayWithRange:NSMakeRange(1, 4)] componentsJoinedByString:@"    "];
+            if ([stats.stringValue sizeWithAttributes:@{NSFontAttributeName : stats.font}].width > 550)
+                stats.stringValue =
+                    [[details subarrayWithRange:NSMakeRange(3, 2)] componentsJoinedByString:@"    "];
+        }
+        stats.toolTip = all;
+        stats.frame = NSMakeRect(22, 66, 550, 20);
+        [self addSubview:stats];
+    } else {
+        auto info = Label(@"В начале списка — самые частые значения.", 12, NSFontWeightRegular, Quiet());
+        info.frame = NSMakeRect(22, 66, 550, 20);
+        [self addSubview:info];
+    }
     _search = [[NSSearchField alloc] initWithFrame:NSMakeRect(20, 96, 378, 27)];
     _search.placeholderString = @"Найти среди значений";
     _search.delegate = self;
@@ -96,7 +112,7 @@ static NSString *decimalString(double d) {
     _list = [[NSTableView alloc] initWithFrame:scroller.contentView.bounds];
     _list.style = NSTableViewStylePlain;
     _list.headerView = nil;
-    _list.allowsMultipleSelection = NO;
+    _list.allowsMultipleSelection = YES;
     _list.usesAlternatingRowBackgroundColors = YES;
     _list.rowHeight = 30;
     _list.intercellSpacing = NSMakeSize(0, 0);
@@ -119,6 +135,10 @@ static NSString *decimalString(double d) {
     auto cancel = Button(@"Закрыть", self, @selector(close:));
     cancel.keyEquivalent = @"\e";
     cancel.frame = NSMakeRect(14, 434, 112, 33);
+    _merge = Button(@"Заменить…", self, @selector(merge:));
+    _merge.toolTip = @"Выделите несколько вариантов с ⌘ или ⇧ и задайте общее написание";
+    _merge.frame = NSMakeRect(143, 434, 144, 33);
+    [self addSubview:_merge];
     _jump = Button(@"К строке", self, @selector(jump:));
     _jump.frame = NSMakeRect(300, 434, 121, 33);
     _apply = Button(@"Фильтровать", self, @selector(filter:));
@@ -169,8 +189,27 @@ static NSString *decimalString(double d) {
     NSInteger i = _list.selectedRow;
     return i < 0 || size_t(i) >= _visible.size() ? none : _values->items[_visible[i]].first;
 }
+- (NSArray<NSString *> *)chosenTexts {
+    NSMutableArray *values = [NSMutableArray array];
+    [_list.selectedRowIndexes enumerateIndexesUsingBlock:^(NSUInteger i, BOOL *stop) {
+        if (i < self->_visible.size())
+            [values addObject:NSStr(self->_values->items[self->_visible[i]].text)];
+    }];
+    return values;
+}
+- (void)merge:(id)sender {
+    if (_merge.enabled)
+        [self.window.sheetParent endSheet:self.window returnCode:11002];
+}
 - (void)tableViewSelectionDidChange:(NSNotification *)notification {
-    _jump.enabled = _apply.enabled = !_scan && self.chosenRow != none;
+    [self updateValueActions];
+}
+- (void)updateValueActions {
+    auto count = _list.numberOfSelectedRows;
+    _apply.enabled = !_scan && self.chosenRow != none;
+    _jump.enabled = _apply.enabled && count == 1;
+    _merge.enabled = _apply.enabled && count <= 1000;
+    _merge.title = count > 1 ? [NSString stringWithFormat:@"Заменить (%@)…", Count(count)] : @"Заменить…";
 }
 - (void)refreshList:(std::vector<Id>)items {
     _scan.reset();
@@ -180,11 +219,12 @@ static NSString *decimalString(double d) {
         [_list selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
         [_list scrollRowToVisible:0];
     }
-    _jump.enabled = _apply.enabled = !_visible.empty();
+    [self updateValueActions];
     _matchCount.stringValue = [NSString stringWithFormat:@"В списке %@", Count(_visible.size())];
-    _notice.stringValue = _values->omitted   ? @"Список ограничен. Для поиска по всем строкам используйте ⌘F."
-                          : _visible.empty() ? @"Подходящих значений нет."
-                                             : @"Двойной щелчок оставит в таблице только строки с этим значением.";
+    _notice.stringValue = _values->omitted ? @"Список ограничен. Для поиска по всем строкам используйте ⌘F."
+                          : _visible.empty()
+                              ? @"Подходящих значений нет."
+                              : @"Выберите варианты с ⌘ или ⇧. Кнопка «Заменить» задаст общее написание.";
     _notice.toolTip =
         _values->omitted
             ? [NSString stringWithFormat:
@@ -197,7 +237,7 @@ static NSString *decimalString(double d) {
         _scan->store(true);
     auto flag = std::make_shared<std::atomic_bool>(false);
     _scan = flag;
-    _jump.enabled = _apply.enabled = NO;
+    _merge.enabled = _jump.enabled = _apply.enabled = NO;
     string needle = UTF(_search.stringValue);
     auto data = _values;
     __weak PKValueBrowser *weak = self;
@@ -259,10 +299,12 @@ static NSString *decimalString(double d) {
         return;
     Id c = _grid.selection.col, first = _header ? 1 : 0;
     Snapshot data = _table;
+    auto visible = _grid.visibleRows;
     auto flag = [self begin:@"Подсчёт значений…"];
     Worker(^{
         try {
-            auto values = std::make_shared<const Distribution>(distribution(*data, c, first, flag));
+            auto values = std::make_shared<const Distribution>(
+                distribution(*data, c, first, flag, visible ? &visible->rows : nullptr));
             Main(^{
                 if (![self end:flag] || flag->load() || data != self->_table)
                     return;
@@ -281,6 +323,31 @@ static NSString *decimalString(double d) {
                 [self.window beginSheet:sheet
                       completionHandler:^(NSModalResponse result) {
                           Id row = [view chosenRow];
+                          if (result == 11002 && row != none && data == self->_table) {
+                              // AppKit still reports the previous sheet during its completion callback.
+                              NSArray *chosen = view.chosenTexts;
+                              Main(^{
+                                  if (!self.window.visible || data != self->_table)
+                                      return;
+                                  self->_variants = chosen;
+                                  [self launchStudio:@"dict"];
+                                  self->_variants = nil;
+                              });
+                              return;
+                          }
+                          if (result == NSModalResponseOK && data == self->_table) {
+                              auto chosen = view.chosenTexts;
+                              if (chosen.count > 1) {
+                                  pk::studio::Condition filter;
+                                  filter.col = c;
+                                  filter.op = "in";
+                                  for (NSString *v in chosen)
+                                      filter.choices.insert(UTF(v));
+                                  [self closeFind:nil];
+                                  [self filterWith:std::move(filter)];
+                                  return;
+                              }
+                          }
                           if ((result == NSModalResponseOK || result == NSModalResponseStop) && row != none &&
                               data == self->_table) {
                               [self closeFind:nil];
