@@ -10,7 +10,7 @@ fi
 if [[ $# -eq 0 ]]; then set -- edit large roundtrip; fi
 for run in "$@"; do
     case "$run" in
-        edit|large|series|roundtrip|repeat|panels|scroll) ;;
+        edit|history|large|series|roundtrip|repeat|panels|scroll) ;;
         matrix)
             if [[ ! -s "$PK_FIXTURES/short.csv" ]]; then
                 python3 Tests/fixtures.py "$PK_FIXTURES" --extended

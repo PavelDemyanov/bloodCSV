@@ -724,6 +724,28 @@ void RunIntegration(PKApp *app) {
     directory = NSProcessInfo.processInfo.environment[@"PK_FIXTURES"];
     mode = NSProcessInfo.processInfo.environment[@"PK_MODE"] ?: @"edit";
     CHECK(directory.length);
+    if ([mode isEqualToString:@"history"]) {
+        auto prefs = NSUserDefaults.standardUserDefaults;
+        NSString *key = @"ImportedRecentDocumentPaths";
+        NSURL *link = [NSURL fileURLWithPath:@"/test-data/Таблица 01.csv" isDirectory:NO];
+        [app clearHistory:nil];
+        CHECK(!app.recentURLs.count);
+        [prefs setObject:@[ link.path, link.path, @"relative.csv" ] forKey:key];
+        [app menuNeedsUpdate:app.recent];
+        if (NSDocumentController.sharedDocumentController.maximumRecentDocumentCount > 0) {
+            CHECK(app.recentURLs.count == 1 && [app.recentURLs.firstObject isEqual:link]);
+            CHECK([app.recent.itemArray.firstObject.representedObject isEqual:link]);
+            [app startScreen:nil];
+            CHECK(app.welcome.isVisible && app.documents.count == 0);
+        }
+        [app clearHistory:nil];
+        CHECK(!app.recentURLs.count && ![prefs objectForKey:key]);
+        [prefs setObject:@[ link.path ] forKey:key];
+        [app rememberURL:link];
+        CHECK(![prefs objectForKey:key]);
+        done();
+        return;
+    }
     Later(80, ^{
         fail(__FILE__, __LINE__, "integration watchdog timeout");
     });

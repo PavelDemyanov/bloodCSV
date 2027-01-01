@@ -9,6 +9,8 @@
 - (void)newDocument:(id)sender;
 - (void)openDocument:(id)sender;
 - (void)startScreen:(id)sender;
+- (NSArray<NSURL *> *)recentURLs;
+- (void)clearHistory:(id)sender;
 - (void)openURL:(NSURL *)url sample:(BOOL)sample;
 @end
 @interface PKApp (Menus)

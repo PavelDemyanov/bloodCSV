@@ -1,6 +1,10 @@
 #import "App.h"
 
+// References imported during a bundle-ID change. Never open or inspect a file just to list it.
+static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
+
 @interface PKRecent : PKTool
+@property (nonatomic, copy) NSURL *representedObject;
 @property (nonatomic, copy) NSString *location;
 @end
 @implementation PKRecent
@@ -154,24 +158,45 @@
     else
         [panel beginWithCompletionHandler:done];
 }
+- (NSArray<NSURL *> *)recentURLs {
+    auto controller = NSDocumentController.sharedDocumentController;
+    NSMutableArray<NSURL *> *links = [controller.recentDocumentURLs mutableCopy];
+    NSUInteger limit = controller.maximumRecentDocumentCount;
+    for (NSString *path in [NSUserDefaults.standardUserDefaults stringArrayForKey:importedRecents]) {
+        if (links.count >= limit)
+            break;
+        if (!path.isAbsolutePath)
+            continue;
+        auto link = [NSURL fileURLWithPath:path isDirectory:NO];
+        if (![links containsObject:link])
+            [links addObject:link];
+    }
+    return links;
+}
 - (void)rememberURL:(NSURL *)url {
+    if (!url)
+        return;
 #ifndef BLOODCSV_TESTS
-    if (url)
-        [NSDocumentController.sharedDocumentController noteNewRecentDocumentURL:url];
+    [NSDocumentController.sharedDocumentController noteNewRecentDocumentURL:url];
 #endif
+    // Once opened successfully, the native recent-document list owns the reference.
+    auto prefs = NSUserDefaults.standardUserDefaults;
+    NSMutableArray<NSString *> *paths = [[prefs stringArrayForKey:importedRecents] mutableCopy];
+    if ([paths containsObject:url.path]) {
+        [paths removeObject:url.path];
+        if (paths.count)
+            [prefs setObject:paths forKey:importedRecents];
+        else
+            [prefs removeObjectForKey:importedRecents];
+    }
 }
 - (void)openRecent:(id)sender {
     NSURL *u = [sender representedObject];
     if (u)
         [self openURL:u sample:NO];
 }
-- (void)openWelcomeRecent:(id)sender {
-    NSArray *urls = NSDocumentController.sharedDocumentController.recentDocumentURLs;
-    NSUInteger row = [sender tag];
-    if (row < urls.count)
-        [self openURL:urls[row] sample:NO];
-}
 - (void)clearHistory:(id)sender {
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:importedRecents];
     [NSDocumentController.sharedDocumentController clearRecentDocuments:nil];
     if (self.welcome.isVisible)
         [self startScreen:nil];
@@ -180,7 +205,7 @@
     if (m != _recent)
         return;
     [m removeAllItems];
-    auto urls = NSDocumentController.sharedDocumentController.recentDocumentURLs;
+    auto urls = [self recentURLs];
     for (NSURL *url in urls) {
         auto item = Item(url.lastPathComponent, @selector(openRecent:), @"", self);
         item.representedObject = url;
@@ -195,7 +220,7 @@
 }
 - (void)startScreen:(id)sender {
     [_welcome orderOut:nil];
-    auto urls = NSDocumentController.sharedDocumentController.recentDocumentURLs;
+    auto urls = [self recentURLs];
     BOOL recent = urls.count > 0;
     NSRect frame = NSMakeRect(0, 0, recent ? 762 : 565, 478);
     auto mask = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
@@ -252,8 +277,8 @@
             button.location = url.URLByDeletingLastPathComponent.path.stringByAbbreviatingWithTildeInPath;
             button.toolTip = url.path;
             button.target = self;
-            button.action = @selector(openWelcomeRecent:);
-            button.tag = i;
+            button.action = @selector(openRecent:);
+            button.representedObject = url;
             [bg addSubview:button];
         }
         auto clear =
