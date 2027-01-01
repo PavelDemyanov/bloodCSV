@@ -1,0 +1,150 @@
+namespace bloodcsv
+
+// The index is built in complete-record batches. Only byte spans, never
+// per-cell strings, survive this pass. High bit of width flags unclosed quotes.
+@repr(C)
+@derive(Copy)
+pub struct PKRecord {
+    pub offset: u64
+    pub length: u32
+    pub width: u32
+}
+
+@repr(C)
+@derive(Copy)
+pub struct PKField {
+    pub start: u32
+    pub finish: u32
+}
+
+@overflow(wrap)
+priv fn index_records(data: [u8], start_at: u64, sep: u8, quote: u8, mut rows: [PKRecord]) -> u64 {
+    let n = data.len
+    if start_at >= n || rows.len == 0 { return 0 }
+    let base = start_at
+    let row = start_at
+    let count = 0u64
+    let fields = 1u64
+    let quoted = false
+    let skip = 0u64
+    while base < n {
+        let ends = 0u64
+        let marks = 0u64
+        let delimiters = 0u64
+        if base + 64 <= n {
+            let v = std.simd.u8x64.load(data, base)
+            ends = (v == '\r').bitmask() | (v == '\n').bitmask()
+            if quote != 0 { marks = (v == quote).bitmask() }
+            delimiters = (v == sep).bitmask()
+        } else {
+            for j in base..n {
+                let b = data[j]
+                let bit = 1u64 << (j - base)
+                if b == '\r' || b == '\n' { ends = ends | bit }
+                if quote != 0 && b == quote { marks = marks | bit }
+                if b == sep { delimiters = delimiters | bit }
+            }
+        }
+        let events = ends | marks
+        while events != 0 {
+            let idx = events.trailing_zeros() & 63
+            events = events.clear_lowest()
+            let pos = base + idx
+            if pos < skip { continue }
+            let before = (1u64 << idx) - 1
+            if !quoted { fields += (delimiters & before).popcount() }
+            delimiters = delimiters & ~before
+            if ((marks >> idx) & 1) != 0 {
+                if quoted {
+                    if pos + 1 < n && data[pos + 1] == quote { skip = pos + 2 }
+                    else { quoted = false }
+                } else if pos == row || (pos > row && data[pos - 1] == sep) {
+                    quoted = true
+                }
+            } else if !quoted {
+                if pos - row > 4294967295 || fields > 2147483647 { return std.u64.MAX }
+                rows[count] = PKRecord { offset: row, length: (pos - row).to_u32(), width: fields.to_u32() }
+                count += 1
+                if count == rows.len { return count }
+                fields = 1
+                row = pos + 1
+                if data[pos] == '\r' && row < n && data[row] == '\n' { row += 1 }
+                skip = row
+            }
+        }
+        if !quoted { fields += delimiters.popcount() }
+        base += 64
+    }
+    if row < n {
+        if n - row > 4294967295 || fields > 2147483647 { return std.u64.MAX }
+        let flag = if quoted { 2147483648u32 } else { 0u32 }
+        rows[count] = PKRecord { offset: row, length: (n - row).to_u32(), width: fields.to_u32() | flag }
+        count += 1
+    }
+    count
+}
+
+@inline(always)
+@overflow(wrap)
+priv fn field_end(data: [u8], start: u64, n: u64, sep: u8, quote: u8) -> u64 {
+    let i = start
+    if quote != 0 && i < n && data[i] == quote {
+        i += 1
+        while i < n {
+            if n - i > 128 {
+                i = std.bytes.find_byte(data, i, n, quote)
+                if i == n { break }
+            }
+            let b = data[i]
+            i += 1
+            if b == quote {
+                if i < n && data[i] == quote { i += 1 }
+                else { break }
+            }
+        }
+    }
+    if i < n && n - i > 128 { return std.bytes.find_byte(data, i, n, sep) }
+    while i < n && data[i] != sep { i += 1 }
+    i
+}
+
+// A projected row is decoded only when requested. Preserve its raw syntax
+// so editing column A does not normalize quoting in the other columns.
+@export("pk_fields")
+@overflow(wrap)
+pub fn fields_csv(data: [u8], sep: u8, quote: u8, mut fields: [PKField]) -> u64 {
+    let i = 0u64
+    let n = data.len
+    let k = 0u64
+    while k < fields.len {
+        let start = i
+        i = field_end(data, i, n, sep, quote)
+        fields[k] = PKField { start: start.to_u32(), finish: i.to_u32() }
+        k += 1
+        if i >= n { break }
+        i += 1
+    }
+    k
+}
+
+@export("pk_index")
+pub fn index_csv(data: [u8], start_at: u64, sep: u8, quote: u8, mut rows: [PKRecord]) -> u64 {
+    index_records(data, start_at, sep, quote, mut rows)
+}
+
+// A column summary, a sort or a request for a single value only needs a
+// prefix of the row. Return the two bounds without allocating a span array.
+@export("pk_field")
+@overflow(wrap)
+pub fn field_at(data: [u8], sep: u8, quote: u8, column: u32) -> u64 {
+    let i = 0u64
+    let c = 0u32
+    while c < column {
+        let boundary = field_end(data, i, data.len, sep, quote)
+        if boundary >= data.len { return std.u64.MAX }
+        i = boundary + 1
+        c += 1
+    }
+    let end = field_end(data, i, data.len, sep, quote)
+    (i << 32) | end
+}

@@ -1,0 +1,142 @@
+namespace bloodcsv
+
+@export("pk_utf8")
+pub fn utf8(data: [u8]) -> u8 {
+    if std.bytes.is_valid_utf8(data) { 1 } else { 0 }
+}
+
+// A list of times or URLs is a common single-field CSV. A colon in
+// "https://" or "12:45" is weak evidence for a column boundary.
+@inline
+priv fn incidental_colon(data: [u8], start: u64, stop: u64) -> bool {
+    let pos = std.bytes.find_byte(data, start, stop, ':')
+    if pos == start || pos >= stop || stop - pos < 3 { return false }
+    if data[pos + 1] == '/' && data[pos + 2] == '/' { return true }
+    data[pos - 1] >= '0' && data[pos - 1] <= '9' &&
+        data[pos + 1] >= '0' && data[pos + 1] <= '9' &&
+        data[pos + 2] >= '0' && data[pos + 2] <= '9'
+}
+
+// Prefer a consistent number of columns across records over the most
+// frequent character. Quoted newlines and doubled quotes use the same
+// state machine as the full index. The host can extend a prefix for long fields.
+@overflow(wrap)
+priv fn score(data: [u8], sep: u8, quote: u8, prefer: u8, infer_quote: bool) -> u64 {
+    let records = [PKRecord { offset: 0, length: 0, width: 0 }; 96]
+    let n = index_records(data, 0, sep, quote, mut records)
+    if n == 0 || n > 96 { return 0 }
+    let votes = [0u64; 256]
+    let mode = 0u64
+    let best = 0u64
+    let valid = 0u64
+    let multi = 0u64
+    let paired = 0u64
+    let odd = 0u64
+    let incidental = 0u64
+    for i in 0..n {
+        let rec = records[i]
+        if rec.length == 0 { continue }
+        if rec.width >= 2147483648 { odd += 1 }
+        let width = std.num.min((rec.width & 2147483647).to_u64(), 255)
+        valid += 1
+        if width > 1 {
+            multi += 1
+            if sep == ':' && incidental_colon(data, rec.offset, rec.offset + rec.length.to_u64()) { incidental += 1 }
+            votes[width] += 1
+            if votes[width] > best {
+                best = votes[width]
+                mode = width
+            }
+        }
+        if quote != 0 {
+            let at = rec.offset
+            let stop = at + rec.length.to_u64()
+            let p = at
+            while p < stop {
+                p = std.bytes.find_byte(data, p, stop, quote)
+                if p >= stop { break }
+                if data[p] == quote && (p == at || data[p - 1] == sep) {
+                    let end = field_end(data, p, stop, sep, quote)
+                    if end > p + 1 && data[end - 1] == quote { paired += 1 }
+                    p = end + 1
+                } else {
+                    p += 1
+                }
+            }
+        }
+    }
+    if (infer_quote && quote == 39 && paired == 0) || valid == 0 || multi == 0 { return 0 }
+    if sep == ':' && prefer != ':' && (incidental == multi || multi * 2 < valid) { return 0 }
+    let rank = (multi * 2000 + best * 3000) / valid + std.num.min(mode, 40) * 3
+    if prefer == sep { rank += 200 }
+    if sep == ';' || sep == '\t' { rank += 8 }
+    if quote == '"' { rank += 2 }
+    if paired != 0 { rank += std.num.min(400, paired * 150 / valid + 40) }
+    if odd != 0 && rank > 300 { rank -= 300 }
+    if sep == ':' && prefer != ':' && rank > 500 { rank -= 500 }
+    rank
+}
+
+@export("pk_sniff")
+pub fn sniff(data: [u8], hint: u8, manual_sep: u8, manual_quote: u8) -> u32 {
+    let seps: [u8; 7] = [',', ';', '\t', '|', '^', '~', ':']
+    let quotes: [u8; 2] = ['"', 39u8]
+    let weight = 0u64
+    let chosen: u8 = if manual_sep != 0 { manual_sep } else if hint != 0 { hint } else { ',' }
+    let mark: u8 = if manual_quote == 255 { '"' } else { manual_quote }
+    let single = std.bytes.find_byte(data, 0, data.len, 39) < data.len
+    for candidate in seps {
+        let sep = if manual_sep == 0 { candidate } else { manual_sep }
+        if manual_sep == 0 && std.bytes.find_byte(data, 0, data.len, sep) == data.len { continue }
+        for kind in quotes {
+            if kind == 39 && !single && manual_quote == 255 { continue }
+            let q = if manual_quote == 255 { kind } else { manual_quote }
+            if q != sep {
+                let preference = if manual_sep != 0 { manual_sep } else { hint }
+                let w = score(data, sep, q, preference, manual_quote == 255)
+                if w > weight {
+                    chosen = sep
+                    mark = q
+                    weight = w
+                }
+            }
+            if manual_quote != 255 { break }
+        }
+        if manual_sep != 0 { break }
+    }
+    chosen.to_u32() | (mark.to_u32() << 8)
+}
+
+// Serialize a single logical value. A no-quote dialect must never turn
+// one cell into extra rows or columns, even after a paste.
+@export("pk_encode")
+@overflow(wrap)
+pub fn encode(data: [u8], sep: u8, quote: u8, force: u8, mut dst: [u8]) -> u64 {
+    let need = force != 0 && quote != 0
+    let extra = 0u64
+    for b in data {
+        if b == sep || b == '\r' || b == '\n' { need = true }
+        if quote != 0 && b == quote {
+            extra += 1
+            need = true
+        }
+    }
+    if need && quote == 0 { return std.u64.MAX }
+    let length = data.len + extra + if need { 2u64 } else { 0u64 }
+    if dst.len < length { return length }
+    let i = 0u64
+    if need {
+        dst[i] = quote
+        i += 1
+    }
+    for b in data {
+        dst[i] = b
+        i += 1
+        if quote != 0 && b == quote {
+            dst[i] = b
+            i += 1
+        }
+    }
+    if need { dst[i] = quote }
+    length
+}

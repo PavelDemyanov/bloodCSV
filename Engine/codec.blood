@@ -1,0 +1,112 @@
+namespace bloodcsv
+
+// The host obtains these maps from the platform's code pages exactly once.
+// A word contains one to three UTF-8 bytes plus a length in the high byte.
+// This is a byte transform; a CSV delimiter never passes through a locale.
+@export("pk_expand")
+@overflow(wrap)
+pub fn expand(data: [u8], mapping: [u32], mut dst: [u8]) -> u64 {
+    if mapping.len != 256 || dst.len < data.len * 3 + 4 { return std.u64.MAX }
+    let at = 0u64
+    for b in data {
+        let word = mapping[b.to_u64()]
+        let len = (word >> 24).to_u64()
+        if len == 0 || len > 3 { return std.u64.MAX }
+        std.bytes.store_u32_le_slice(mut dst, at, word)
+        at += len
+    }
+    at
+}
+
+@export("pk_collapse")
+@overflow(wrap)
+pub fn collapse(data: [u8], mapping: [u16], mut dst: [u8]) -> u64 {
+    if mapping.len != 65536 || dst.len < data.len { return std.u64.MAX }
+    let p = 0u64
+    let at = 0u64
+    while p < data.len {
+        let b = data[p]
+        if b < 128 {
+            dst[at] = b
+            p += 1
+        } else {
+            let item = std.bytes.decode_utf8_at(data, p) catch { std.Malformed { .. } => return std.u64.MAX }
+            let cp: u32 = item.c
+            if cp > 65535 { return std.u64.MAX }
+            let mapped = mapping[cp.to_u64()]
+            if mapped == 0 || mapped > 256 { return std.u64.MAX }
+            dst[at] = (mapped - 1).to_u8()
+            p += item.len
+        }
+        at += 1
+    }
+    at
+}
+
+@inline(always)
+priv fn read16(d: [u8], i: u64, be: u8) -> u16 {
+    if be == 0 { std.bytes.load_u16_le(d, i) } else { std.bytes.load_u16_be(d, i) }
+}
+
+@export("pk_from16")
+@overflow(wrap)
+pub fn from16(data: [u8], be: u8, mut dst: [u8]) -> u64 {
+    if data.len % 2 != 0 || dst.len < (data.len / 2) * 3 { return std.u64.MAX }
+    let p = 0u64
+    let at = 0u64
+    while p < data.len {
+        let unit = read16(data, p, be)
+        p += 2
+        if unit < 128 {
+            dst[at] = unit.to_u8()
+            at += 1
+            continue
+        }
+        let cp = unit.to_u32()
+        if std.utf16.is_high_surrogate(unit) {
+            if p >= data.len { return std.u64.MAX }
+            let low = read16(data, p, be)
+            if !std.utf16.is_low_surrogate(low) { return std.u64.MAX }
+            cp = std.utf16.surrogate_scalar(unit, low)
+            p += 2
+        }
+        at += std.bytes.encode_utf8_at(mut dst, at, cp) catch { std.Malformed { .. } => return std.u64.MAX }
+    }
+    at
+}
+
+@inline(always)
+priv fn write16(mut d: [u8], i: u64, be: u8, value: u16) {
+    if be == 0 { std.bytes.store_u16_le_slice(mut d, i, value) }
+    else { std.bytes.store_u16_be_slice(mut d, i, value) }
+}
+
+@export("pk_into16")
+@overflow(wrap)
+pub fn into16(data: [u8], be: u8, mut dst: [u8]) -> u64 {
+    if dst.len < data.len * 2 { return std.u64.MAX }
+    let p = 0u64
+    let at = 0u64
+    while p < data.len {
+        let b = data[p]
+        if b < 128 {
+            write16(mut dst, at, be, b.to_u16())
+            p += 1
+            at += 2
+            continue
+        }
+        let item = std.bytes.decode_utf8_at(data, p) catch { std.Malformed { .. } => return std.u64.MAX }
+        let cp: u32 = item.c
+        if cp < 65536 {
+            write16(mut dst, at, be, cp.to_u16())
+            at += 2
+        } else {
+            let part = cp - 65536
+            write16(mut dst, at, be, (0xd800 + (part >> 10)).to_u16())
+            write16(mut dst, at + 2, be, (0xdc00 + (part & 1023)).to_u16())
+            at += 4
+        }
+        p += item.len
+    }
+    at
+}

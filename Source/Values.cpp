@@ -1,0 +1,79 @@
+#include "Table.hpp"
+#include <cmath>
+
+namespace pk {
+namespace {
+struct ValueHash {
+    using is_transparent = void;
+    size_t operator()(View value) const noexcept { return std::hash<View>{}(value); }
+};
+} // namespace
+
+// A column can be mostly unique identifiers. Keep an exact frequency for every
+// displayed entry while bounding the extra memory such a column can consume.
+// The summary of numeric and missing fields always covers the entire column.
+Distribution distribution(const Table& table, Id column, Id firstRow, const Cancel& cancel) {
+    if (column >= table.width() || firstRow > table.height())
+        throw std::out_of_range("Не найден столбец.");
+    Distribution result;
+    result.total = table.height() - firstRow;
+    constexpr size_t maxItems = 100000;
+    constexpr size_t maxBytes = 12 * 1024 * 1024;
+    size_t used = 0;
+    struct Counter {
+        Id first;
+        Id count;
+    };
+    std::unordered_map<string, Counter, ValueHash, std::equal_to<>> map;
+    Reader rd(table);
+    for (Id r = firstRow; r < table.height(); ++r) {
+        if ((r & 1023) == 0)
+            poll(cancel);
+        auto field = rd.one(r, column);
+        if (!field) {
+            ++result.absent;
+            continue;
+        }
+        View v = *field;
+        double value;
+        if (v.empty())
+            ++result.empty;
+        else if (number(v, value)) {
+            if (!result.numbers)
+                result.minimum = result.maximum = value;
+            else {
+                result.minimum = std::min(result.minimum, value);
+                result.maximum = std::max(result.maximum, value);
+            }
+            result.sum += value;
+            ++result.numbers;
+        }
+        if (v.size() > 65536) {
+            ++result.omitted;
+            continue;
+        }
+        auto i = map.find(v);
+        if (i != map.end()) {
+            ++i->second.count;
+            continue;
+        }
+        if (!v.empty() && (map.size() >= maxItems || used + v.size() > maxBytes)) {
+            ++result.omitted;
+            continue;
+        }
+        map.emplace(string(v), Counter{r, 1});
+        used += v.size();
+    }
+    poll(cancel);
+    auto& entries = result.items;
+    entries.reserve(map.size());
+    while (!map.empty()) {
+        auto node = map.extract(map.begin());
+        entries.push_back({std::move(node.key()), node.mapped().first, node.mapped().count});
+    }
+    std::sort(entries.begin(), entries.end(),
+              [](auto& a, auto& b) { return a.count != b.count ? a.count > b.count : a.first < b.first; });
+    poll(cancel);
+    return result;
+}
+} // namespace pk
