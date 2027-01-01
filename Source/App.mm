@@ -272,7 +272,7 @@ static NSString *const importedRecents = @"ImportedRecentDocumentPaths";
     [bg addSubview:examples];
     auto demo = Tool(@"tablecells", @"Маршруты", @"Попробовать поиск и массовую правку на примере", self,
                      @selector(openDemo:));
-    auto log = Tool(@"chart.xyaxis.line", @"Журнал", @"Попробовать фильтр, графики и карту на примере", self,
+    auto log = Tool(@"doc.text", @"Журнал", @"Попробовать фильтры на примере журнала измерений", self,
                     @selector(openLog:));
     demo.textSize = log.textSize = 12.5;
     demo.iconSize = log.iconSize = 13;

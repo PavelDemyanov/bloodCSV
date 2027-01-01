@@ -32,7 +32,7 @@ struct Revision {
     NSPopover *_quickPopover;
     PKStudio *_studio;
     NSArray<NSString *> *_variants;
-    PKTool *_quickTool, *_clearFilters, *_bulk, *_charts;
+    PKTool *_quickTool, *_clearFilters, *_bulk;
     BOOL _sample, _closing, _saving, _header, _busy, _isFind, _replaceMode, _editingBar, _suppressSearch;
     BOOL _waitingFind, _needsScope, _pendingRows;
     uint64_t _statusEpoch, _searchVersion, _recentBytes;

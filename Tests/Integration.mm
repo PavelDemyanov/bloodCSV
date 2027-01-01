@@ -163,6 +163,7 @@ static void openNext();
 static void openRepeatedly();
 static void openShape();
 @interface PKEditor (StudioQA)
+- (void)verifyToolbar;
 - (void)verifyStudio;
 - (void)verifyLog;
 - (void)verifyStudioOptions;
@@ -1746,13 +1747,35 @@ static void scenarios(WKWebView *web, NSArray<NSArray<NSString *> *> *items, voi
             });
         });
 }
+- (void)verifyToolbar {
+    auto chart = [[NSApp.mainMenu itemWithTitle:@"Данные"].submenu itemWithTitle:@"Графики…"];
+    CHECK(chart && chart.action == @selector(openCharts:) && [self validateMenuItem:chart]);
+    CHECK([chart.keyEquivalent isEqual:@"g"] &&
+          chart.keyEquivalentModifierMask == (NSEventModifierFlagOption | NSEventModifierFlagCommand));
+    for (NSView *view in _toolbar.subviews)
+        if ([view isKindOfClass:NSButton.class])
+            CHECK(((NSButton *)view).action != @selector(openCharts:));
+    for (auto part : {GridArea::Cells, GridArea::Rows, GridArea::Columns, GridArea::Corner}) {
+        NSMenu *context = [self menuForArea:part];
+        CHECK([context indexOfItemWithTarget:self andAction:@selector(openCharts:)] == -1);
+        if (part != GridArea::Corner)
+            CHECK([context indexOfItemWithTarget:self andAction:@selector(openStudio:)] >= 0);
+    }
+    NSSize initial = self.window.contentView.frame.size;
+    for (int w : {890, 1019, 1020, 1124, 1125, 1204, 1205, 1310}) {
+        [self arrange:NSMakeSize(w, initial.height)];
+        CHECK([_bulk.title isEqual:@"Массовая правка"] && [_quickTool.title isEqual:@"Фильтр"]);
+        CHECK(NSWidth(_search.frame) >= 199 && NSMaxX(_format.frame) + 8 <= NSMinX(_search.frame));
+        CHECK(NSMaxX(_frequencies.frame) + 4 == NSMinX(_format.frame));
+    }
+    [self arrange:initial];
+}
 - (void)verifyStudioTools:(WKWebView *)web {
     scenarios(
         web,
         @[
-            @[ @"wait", @"document.body.dataset.ready==='1'&&latest?.type==='plan'&&!task" ],
-            @[ @"run", @"document.querySelector('[data-act=\"tab:chart\"]').click()" ],
-            @[ @"wait", @"latest?.type==='charts'&&plotting?.w>200" ],
+            @[ @"wait", @"document.body.dataset.ready==='1'&&latest?.type==='charts'&&plotting?.w>200&&!task" ],
+            @[ @"check", @"return $('#tabs [aria-selected=true]').dataset.act==='tab:chart';" ],
             @[
                 @"check",
                 @"return latest.graphs[0].valid===57879&&latest.graphs[0].time&&latest.graphs[0].points.length<=7500&&plotting.project!==undefined"
@@ -1805,7 +1828,9 @@ static void scenarios(WKWebView *web, NSArray<NSArray<NSString *> *> *items, voi
             @[ @"run", @"switchOp('splitFiles');document.querySelector('#actions .primary').click()" ],
             @[ @"wait", @"latest?.type==='split'&&!task" ],
             @[ @"check", @"return latest.rows.length===6&&latest.rows[5].matched===7879;" ],
-            @[ @"run", @"switchOp('chart')" ],
+            @[ @"run", @"$('[data-act=\"tab:chart\"]').click()" ],
+            @[ @"wait", @"latest?.type==='map'&&!task" ],
+            @[ @"run", @"$('[data-act=\"op:chart\"]').click()" ],
             @[ @"wait", @"latest?.type==='charts'&&plotting?.w>200" ],
             @[
                 @"run",
@@ -2031,11 +2056,13 @@ static void scenarios(WKWebView *web, NSArray<NSArray<NSString *> *> *items, voi
         @[
             @[ @"wait", @"document.body.dataset.ready==='1'&&!task" ],
             @[ @"check", @"return innerWidth<=855&&innerHeight<=530;" ],
+            @[ @"wait", @"latest?.type==='plan'&&!task" ],
+            @[ @"capture", @"studio-small" ],
             @[
                 @"run",
                 @"window.overflow=[];for(const op of Object.keys(ops)){switchOp(op);clearTimeout(autoTimer);for(const id of ['#controls','#actions','header','footer','body']){const el=document.querySelector(id);if(el&&el.scrollWidth>el.clientWidth+3)overflow.push([op,id,el.scrollWidth-el.clientWidth]);}}switchOp('percent');"
             ],
-            @[ @"wait", @"latest?.type==='plan'&&!task" ], @[ @"capture", @"studio-small" ],
+            @[ @"wait", @"latest?.type==='plan'&&!task" ],
             @[ @"check", @"if(overflow.length)throw Error(JSON.stringify(overflow));return !overflow.length;" ]
         ],
         ^{
@@ -2129,7 +2156,8 @@ static void scenarios(WKWebView *web, NSArray<NSArray<NSString *> *> *items, voi
                                                     [self clearFilters:nil];
                                                     CHECK(!self.dirty && self.table == original &&
                                                           self.grid.rowCount == 1200);
-                                                    [self openCharts:nil];
+                                                    menu(self, kVK_ANSI_G, @"g",
+                                                         NSEventModifierFlagCommand | NSEventModifierFlagOption);
                                                     auto graph = self->_studio.web;
                                                     until(
                                                         ^BOOL {
@@ -2222,7 +2250,12 @@ static void scenarios(WKWebView *web, NSArray<NSArray<NSString *> *> *items, voi
         [NSAppearance appearanceNamed:[mode hasSuffix:@"light"] ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua];
     [_grid select:Selection::cell(4, 3) reveal:YES];
     shot(self.window, @"toolbar");
-    [_bulk performClick:nil];
+    if ([mode isEqual:@"studio-layout"])
+        [self verifyToolbar];
+    if ([mode hasPrefix:@"studio-tools"])
+        menu(self, kVK_ANSI_G, @"g", NSEventModifierFlagCommand | NSEventModifierFlagOption);
+    else
+        [_bulk performClick:nil];
     CHECK(_studio && self.window.attachedSheet);
     auto web = _studio.web;
     until(
@@ -2251,6 +2284,16 @@ static void scenarios(WKWebView *web, NSArray<NSArray<NSString *> *> *items, voi
                 @[
                     @[ @"wait", @"document.body.dataset.ready==='1'" ],
                     @[ @"wait", @"latest?.type==='plan'&&!task" ],
+                    @[
+                        @"check",
+                        @"return $$('#tabs button').map(b=>b.dataset.act).join(',')==='tab:edit,tab:files,tab:recipe';"
+                    ],
+                    @[ @"run", @"$('#assistant').click()" ],
+                    @[
+                        @"check",
+                        @"return !$('#pop').textContent.includes('график')&&parseCommand($$('.cmdexample').at(-1).textContent).op==='fill';"
+                    ],
+                    @[ @"run", @"dismissPop()" ],
                     @[
                         @"check",
                         @"return rule.op==='percent'&&latest.changed===57879&&latest.issues===0&&currentPage.rows.length===60;"

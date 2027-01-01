@@ -251,7 +251,9 @@ function invalidate() {
 function renderHeader() {
   $("#file").innerHTML =
     `<div class="fileMark">${icon("grid")}</div><div class="grow"><b class="ellipsis" title="${esc(doc.name)}">${esc(doc.name)}</b><small class="ellipsis">${fmt(doc.height)} строк · ${fmt(doc.width)} столбцов · ${esc(doc.encoding)}</small></div>`;
+  // Keep a way back to a graph only in a sheet where it was explicitly opened.
   $("#tabs").innerHTML = tabs
+    .filter(([id]) => id !== "chart" || tab === "chart" || lastEdits.chart)
     .map(([id, label, glyph]) => btn("tab:" + id, label, glyph, "", `role="tab" aria-selected="${tab === id}"`))
     .join("");
   $("#assistant").innerHTML = icon("spark") + "<span>Помощник</span>";

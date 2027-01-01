@@ -100,7 +100,6 @@ static void flat(NSTextField *v) {
     _bulk.primary = YES;
     _bulk.textSize = 12.5;
     _bulk.iconSize = 14;
-    _charts = Tool(@"chart.xyaxis.line", @"", @"Графики и карта  ⌥⌘G", self, @selector(openCharts:));
     _format = Tool(@"slider.horizontal.3", @"Формат", @"Чтение и сохранение CSV", self, @selector(showFormat:));
     _format.arrow = YES;
     _sep1 = Divider();
@@ -108,7 +107,7 @@ static void flat(NSTextField *v) {
     _sep3 = Divider();
     _sep4 = Divider();
     _sep5 = Divider();
-    _frequencies = Tool(@"chart.bar.xaxis", @"Значения", @"Значения выбранного столбца и число повторений  ⌥⌘I",
+    _frequencies = Tool(@"list.number", @"Значения", @"Значения выбранного столбца и число повторений  ⌥⌘I",
                         self, @selector(inspectColumn:));
     _search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
     _search.font = Font(13);
@@ -120,8 +119,8 @@ static void flat(NSTextField *v) {
     [_search setAccessibilityLabel:@"Поиск по таблице"];
     _replaceToggle = Tool(@"text.magnifyingglass", @"", @"Поиск и замена  ⌥⌘F", self, @selector(toggleReplace:));
     attach(_toolbar, @[
-        _open, _save, _sep1, _undoTool, _redoTool, _sep2, _insert, _sort, _quickTool, _bulk, _charts, _format,
-        _frequencies, _search, _replaceToggle
+        _open, _save, _sep1, _undoTool, _redoTool, _sep2, _insert, _quickTool, _sort, _bulk, _frequencies,
+        _format, _search, _replaceToggle
     ]);
 
     _matchCase = Tool(nil, @"Aa", @"Учитывать регистр", self, @selector(changeSearch:));
@@ -223,8 +222,7 @@ static void flat(NSTextField *v) {
     place(_undoTool, 105, 8, 33, 32);
     place(_redoTool, 139, 8, 33, 32);
     place(_sep2, 181, 14, 1, 20);
-    CGFloat searchW = std::clamp<CGFloat>(w * .237, 199, 346);
-    BOOL compact = w < 1250, narrow = w < 1020;
+    BOOL narrow = w < 1020;
     auto position = [&](PKTool *item, NSString *name, BOOL icon, CGFloat x, CGFloat fullWidth) {
         auto title = icon ? @"" : name;
         if (![item.title isEqualToString:title])
@@ -237,10 +235,10 @@ static void flat(NSTextField *v) {
     x = position(_insert, @"Вставить", narrow, x, 112);
     x = position(_quickTool, @"Фильтр", NO, x, 96);
     x = position(_sort, @"", YES, x, 35);
-    x = position(_bulk, narrow ? @"Правка" : @"Массовая правка", NO, x + 3, narrow ? 96 : 169);
-    x = position(_frequencies, @"Значения", compact, x + 4, 112);
-    x = position(_charts, @"", YES, x, 35);
-    x = position(_format, @"Формат", compact, x, 107);
+    x = position(_bulk, @"Массовая правка", NO, x + 3, narrow ? 149 : 169);
+    x = position(_frequencies, @"Значения", w < 1125, x + 4, 112);
+    x = position(_format, @"Формат", w < 1205, x, 107);
+    CGFloat searchW = std::min<CGFloat>({w * .237, 346, w - 55 - x - 6});
     place(_search, w - 55 - searchW, 10, searchW, 28);
     place(_replaceToggle, w - 46, 8, 34, 32);
     CGFloat y = 49;
@@ -458,7 +456,7 @@ static void flat(NSTextField *v) {
     _value.enabled = _grid.rowCount > 0 && !_busy;
     _expand.enabled = _value.enabled;
     _sort.enabled = _value.enabled;
-    _quickTool.enabled = _bulk.enabled = _charts.enabled = !_busy;
+    _quickTool.enabled = _bulk.enabled = !_busy;
     BOOL sorted = _table->sortColumn == _grid.selection.col;
     _sort.selected = sorted;
     _sort.glyph = sorted ? (_table->ascending ? @"arrow.down" : @"arrow.up") : @"arrow.up.arrow.down";

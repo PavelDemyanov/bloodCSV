@@ -496,7 +496,7 @@ struct VisibleSelection {
     auto m = [NSMenu new];
     if (part == GridArea::Columns) {
         [m addItem:MenuIcon(@"Фильтр…", @selector(filterCurrentColumn:), @"line.3.horizontal.decrease", self)];
-        [m addItem:MenuIcon(@"Значения столбца…", @selector(inspectColumn:), @"chart.bar.xaxis", self)];
+        [m addItem:MenuIcon(@"Значения столбца…", @selector(inspectColumn:), @"list.number", self)];
         [m addItem:MenuIcon(@"Искать в этом столбце…", @selector(findInColumn:), @"magnifyingglass", self)];
         if (_header)
             [m addItem:MenuIcon(@"Изменить заголовок…", @selector(renameColumn:), @"pencil", self)];
@@ -507,7 +507,6 @@ struct VisibleSelection {
     }
     if (part != GridArea::Corner) {
         [m addItem:MenuIcon(@"Массовая правка…", @selector(openStudio:), @"wand.and.stars", self)];
-        [m addItem:MenuIcon(@"График…", @selector(openCharts:), @"chart.xyaxis.line", self)];
         [m addItem:NSMenuItem.separatorItem];
     }
     if (part == GridArea::Cells) {
